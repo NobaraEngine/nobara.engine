@@ -121,7 +121,11 @@ public sealed class PregenerationTests
     [Fact]
     public void TheMemoryDoesNotGrowWithTheArea()
     {
-        using GeneratedWorld world = Open(w => w.Harness.Defaults[VoxelSettings.UnloadDelay] = "5");
+        using GeneratedWorld world = Open(w =>
+        {
+            w.Harness.Defaults[VoxelSettings.UnloadDelay] = "5";
+            w.Harness.Defaults[WorldSettings.ProtoChunkLimit] = "1024";
+        });
         using Pregeneration area = Start(world, new PregenerationArea { Radius = 12 });
         int most = 0;
         world.RunUntil(() =>

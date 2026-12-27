@@ -573,7 +573,7 @@ were added, removed, or changed.
 
 | Key | Scope | Default | Effect |
 | --- | --- | --- | --- |
-| `world.protoChunkLimit` | distribution | 1024 | Proto-chunks kept at once, from 64 to 65,536. Each takes 128 KiB for its blocks, twice that while a stage that reads around rewrites them, and what its stages add. Too few of them, and chunks at the border of the area under way are generated several times. |
+| `world.protoChunkLimit` | distribution | 4096 | Proto-chunks kept at once, from 64 to 65,536. Each takes 128 KiB for its blocks, twice that while a stage that reads around rewrites them, and what its stages add: 512 MiB to 1 GiB of blocks when the default is reached. Too few of them, and chunks at the border of the area under way are generated several times. Players far apart share the limit: raise it for a server where many of them explore at once. |
 | `world.jobsPerWorker` | distribution | 32 | Stage jobs under way for each worker thread from which no other chunk starts, from 1 to 1,024. The jobs that one chunk needs are scheduled together, so the count may go over. |
 | `world.pregeneration` | user, on a server | `withoutPlayers` | When [pregenerated areas](#pregenerated-areas) go on: `off`, `withoutPlayers`, or `withPlayers`. |
 | `world.modulesManagePregeneration` | user, on a server | `true` | Whether modules may change that mode during a session. |
