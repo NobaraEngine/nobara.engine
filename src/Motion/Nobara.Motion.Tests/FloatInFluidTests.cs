@@ -25,13 +25,13 @@ public sealed class FloatInFluidTests(ITestOutputHelper output)
         Grid raft = scene.Grid(scene.At(12, 5.5, 12), scene.State("plank"), MotionScene.Box(0, 0, 0, 5, 0, 5));
         scene.Motion.Add(raft);
         Settle(scene, raft);
-        Assert.Equal(5.5, scene.Height(raft), 0.03);
+        Assert.Equal(5.5, scene.Height(raft), 0.025);
 
         Drain(scene, 3, 6);
         scene.Tick(20);
         Assert.False(scene.Motion.GetState(raft).IsAsleep);
         Settle(scene, raft);
-        Assert.Equal(2.5, scene.Height(raft), 0.03);
+        Assert.Equal(2.5, scene.Height(raft), 0.025);
 
         Drain(scene, 0, 3);
         scene.Tick(20);
@@ -49,7 +49,7 @@ public sealed class FloatInFluidTests(ITestOutputHelper output)
 
         Settle(scene, raft);
 
-        Assert.Equal(6 - (500.0 / 800), scene.Height(raft), 0.03);
+        Assert.Equal(6 - (500.0 / 800), scene.Height(raft), 0.025);
     }
 
     [Theory]

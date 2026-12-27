@@ -32,7 +32,7 @@ public sealed class BuoyancyTests
         Settle(scene, cube);
 
         // Half the density of the water: the center is at the surface, whichever side is up.
-        Assert.Equal(Surface, Center(scene, cube).Y, 0.05f * side);
+        Assert.Equal(Surface, Center(scene, cube).Y, 0.025f * side);
     }
 
     [Fact]
@@ -108,7 +108,7 @@ public sealed class BuoyancyTests
         Assert.Equal(0, scene.Height(stone), 0.05);
 
         // Half of its 121 blocks are in the water: the floor, 49, and 11.5 of its sides, 24 per block of height.
-        Assert.Equal(Surface - 1 - (11.5 / 24), scene.Height(wooden), 0.05 * 4);
+        Assert.Equal(Surface - 1 - (11.5 / 24), scene.Height(wooden), 0.07);
     }
 
     [Fact]

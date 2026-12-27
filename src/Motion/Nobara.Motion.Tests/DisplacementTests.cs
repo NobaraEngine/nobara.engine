@@ -2,7 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Buffers.Binary;
 using System.Numerics;
+using Nobara.Blocks;
 using Nobara.Motion.Tests.Support;
 using Nobara.Physics;
 using Nobara.Voxel;
@@ -12,6 +14,12 @@ namespace Nobara.Motion.Tests;
 /// <summary>What the blocks of a grid displace: the volume of each shape, and the groups that follow the changes.</summary>
 public sealed class DisplacementTests
 {
+    private static readonly BlockDataType<int> Carving = new("example.game.carving", static (value, writer) =>
+    {
+        BinaryPrimitives.WriteInt32LittleEndian(writer.GetSpan(sizeof(int)), value);
+        writer.Advance(sizeof(int));
+    }, static source => BinaryPrimitives.ReadInt32LittleEndian(source));
+
     [Fact]
     public void AShapeDisplacesItsBoxesOnceOrWhatItDoesNotLeaveToFluids()
     {
@@ -90,6 +98,13 @@ public sealed class DisplacementTests
         DisplacedVolume carved = Assert.Single(((MotionSystem)scene.Motion).DisplacementOf(grid).Volumes.ToArray(), v => v.Center.X > 1);
         Assert.Equal(0.25f, carved.Volume, 1e-5f);
         Assert.Equal(0.125f, carved.Center.Y, 1e-5f);
+
+        // The same state with other data: the shape gives another volume.
+        scene.Carved.Height = 0.75f;
+        scene.Probe.Context.Resolve<IVoxelBatches>().WriteMetadata(grid, default, BlockCause.Command, [CellMetadataWrite.SetData(new BlockCoordinate(1, 0, 0), Carving, 1)]);
+        scene.Tick(2);
+        carved = Assert.Single(((MotionSystem)scene.Motion).DisplacementOf(grid).Volumes.ToArray(), v => v.Center.X > 1);
+        Assert.Equal(0.75f, carved.Volume, 1e-5f);
     }
 
     [Fact]
