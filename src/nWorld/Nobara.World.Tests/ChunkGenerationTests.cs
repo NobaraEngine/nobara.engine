@@ -102,6 +102,24 @@ public sealed class ChunkGenerationTests
     }
 
     [Fact]
+    public void AFinishedChunkWaitsForAProviderThatTakesLongToDeclineIt()
+    {
+        using var world = new GeneratedWorld();
+        using var slow = new SlowProvider();
+        using ChunkProviderHandle handle = world.Loading.AddProvider(world.Context, slow, priority: 1);
+        var chunk = new ChunkCoordinate(0, 0, 0);
+        world.Hold(chunk);
+
+        // Asked for the chunk, then again once it is finished.
+        world.RunUntil(() => slow.Asked == 2);
+        world.Tick(200);
+        slow.Gate.Set();
+        world.RunUntil(() => world.Loading.GetStatus(world.Terrain, chunk).IsLoaded);
+        Assert.Equal(2, slow.Asked);
+        world.RunUntil(() => world.Statistics.IsEmpty);
+    }
+
+    [Fact]
     public void ALimitSmallerThanTheChunksThatWaitBlocksNothing()
     {
         using var reference = new GeneratedWorld();
@@ -425,6 +443,26 @@ public sealed class ChunkGenerationTests
             world.RunUntil(() => world.Loading.GetStatus(world.Terrain, new ChunkCoordinate(0, 0, 0)).State == ChunkLoadState.Failed);
             Assert.Contains(world.Harness.Log.Entries, e => e.Level == LogLevel.Error && e.ToString().Contains(message, StringComparison.Ordinal));
         }
+    }
+
+    /// <summary>Declines every chunk, but at the second time only once the gate opens.</summary>
+    private sealed class SlowProvider : IChunkContentProvider, IDisposable
+    {
+        private int _asked;
+
+        public ManualResetEventSlim Gate { get; } = new();
+
+        public int Asked => Volatile.Read(ref _asked);
+
+        public ChunkOffer Offer(in ChunkRequest request) => ChunkOffer.Accepted;
+
+        public void Produce(in ChunkRequest request, ChunkContent content)
+        {
+            if (Interlocked.Increment(ref _asked) == 2) Gate.Wait(TimeSpan.FromSeconds(30));
+            content.Decline();
+        }
+
+        public void Dispose() => Gate.Set();
     }
 
     private static void AssertHasEverything(GeneratedWorld world)

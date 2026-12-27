@@ -71,7 +71,8 @@ internal sealed class WorldGeneration : IWorldGeneration, ITickSystem
         _worlds = module.Resolve<IVoxelWorlds>();
         _heights = module.Resolve<IHeightMaps>();
         _blocks = module.Resolve<IBlockRegistry>();
-        Generator.Handle = module.Resolve<IChunkLoading>().AddProvider(module, Generator);
+        Generator.Loading = module.Resolve<IChunkLoading>();
+        Generator.Handle = Generator.Loading.AddProvider(module, Generator);
         module.Resolve<ITickSchedule>().AddSystem(module, "nobara.world.generation", TickStages.World, this, new TickSystemOptions { Before = ["nobara.voxel.loading"] });
         _sessions.SubscribeStarting(module, OnStarting);
         _sessions.SubscribeEnded(module, OnEnded);
