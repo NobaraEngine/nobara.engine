@@ -2,11 +2,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using Google.Protobuf;
 using Nobara.Blocks;
 using Nobara.Context;
 using Nobara.Core;
 using Nobara.Core.Loading;
 using Nobara.Game;
+using Nobara.Lighting.Schemas;
 using Nobara.Save;
 using Nobara.Save.Tests.Support;
 using Nobara.Voxel;
@@ -232,6 +234,73 @@ public sealed class SavedLightTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARoofThatFiltersChangesWhileTheChunkUnderItIsAway(bool built)
+    {
+        ChunkCoordinate[] above = [new(0, 1, 0)];
+        ChunkCoordinate[] under = [new(0, 0, 0)];
+        BlockCoordinate[] roof = [.. from x in Enumerable.Range(0, 32) from z in Enumerable.Range(0, 32) select new BlockCoordinate(x, 40, z)];
+        using var game = new Game(_backend, create: true);
+        game.Load([.. above, .. under]);
+        game.Place(new BlockCoordinate(4, 4, 4), "stone");
+        if (!built) game.Place(roof, "mist");
+        Assert.Equal(built ? 15 : 13, game.SkyLight(new BlockCoordinate(16, 2, 16)));
+        game.Unload(under);
+        game.Place(roof, built ? "mist" : "");
+        game.Load(under);
+        Assert.Equal(1, game.Lighting.RestoredChunks);
+        foreach (int y in new[] { 31, 2 }) Assert.Equal(built ? 13 : 15, game.SkyLight(new BlockCoordinate(16, y, 16)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASaveTellsWhatFiltersTheSkyInAChunkThatIsNotLoaded(bool broken)
+    {
+        ChunkCoordinate[] above = [new(0, 1, 0)];
+        ChunkCoordinate[] under = [new(0, 0, 0)];
+        BlockCoordinate[] roof = [.. from x in Enumerable.Range(0, 32) from z in Enumerable.Range(0, 32) select new BlockCoordinate(x, 40, z)];
+        using var game = new Game(_backend, create: true);
+        game.Load([.. above, .. under]);
+        game.Place(roof, "mist");
+        game.Place(new BlockCoordinate(4, 4, 4), "stone");
+        game.Unload(under);
+        if (broken) game.Place(roof, "");
+        game.Unload(above);
+
+        long operations = 0;
+        game.Load(under, () => operations += game.Lighting.Backlog.LastTickOperations);
+        Assert.Equal((13, 0L), (game.SkyLight(new BlockCoordinate(16, 2, 16)), operations));
+        game.Load(above, () => operations += game.Lighting.Backlog.LastTickOperations);
+        Assert.Equal(broken ? 15 : 13, game.SkyLight(new BlockCoordinate(16, 2, 16)));
+        if (!broken) Assert.Equal(0, operations);
+
+        // Without the chunk above, nothing tells it any more.
+        game.Unload(above);
+        Assert.Equal(15, game.SkyLight(new BlockCoordinate(16, 2, 16)));
+    }
+
+    [Fact]
+    public void LightSavedWithTheEarlierRuleOfTheSkyIsLeftOut()
+    {
+        using var game = new Game(_backend, create: true);
+        game.Load([default]);
+        LightRecord record = game.Capture(default);
+        var content = new ChunkContent { Version = record.ChunkVersion };
+        Assert.NotNull(game.Lighting.Read(record, content));
+
+        // It had the lowest layer exposed to the sky, in the field 4, instead of the sky that entered the chunk.
+        byte[] earlier = [.. record.ToByteArray().AsSpan(0, record.CalculateSize() - record.Sky.Length - 3), (4 << 3) | 2, 0x80, 0x08, .. new byte[1024]];
+        LightRecord old = LightRecord.Parser.ParseFrom(earlier);
+        Assert.Equal(record.Light, old.Light);
+        Assert.Null(game.Lighting.Read(old, content));
+
+        record.Sky = ByteString.CopyFrom([.. Enumerable.Repeat((byte)17, 1024)]);
+        Assert.Null(game.Lighting.Read(record, content));
+    }
+
     // The light of the area in the save, computed from its blocks.
     private Dictionary<ChunkCoordinate, ushort[]> Compute(bool colored, string blocks = LightingHarness.Blocks, SavedLayer? layer = null)
     {
@@ -360,10 +429,21 @@ public sealed class SavedLightTests
             Settle();
         }
 
-        public void Place(BlockCoordinate block, string name)
+        public void Place(BlockCoordinate block, string name) => Place([block], name);
+
+        public void Place(BlockCoordinate[] blocks, string name)
         {
-            Place([new BlockPlacement(block, StateOf(name))]);
+            uint state = StateOf(name);
+            Place([.. blocks.Select(block => new BlockPlacement(block, state))]);
             Settle();
+        }
+
+        public LightRecord Capture(ChunkCoordinate chunk)
+        {
+            Assert.True(Terrain.Storage.TryGetChunk(chunk, out Chunk? blocks));
+            LightRecord? record = Lighting.Capture(Terrain, blocks!);
+            Assert.NotNull(record);
+            return record!;
         }
 
         public void Set(SavedLayer layer, IEnumerable<(BlockCoordinate Block, byte Kind)> cells)
@@ -394,6 +474,8 @@ public sealed class SavedLightTests
         }
 
         public int BlockLight(BlockCoordinate block) => Lighting.TryGetLight(Terrain, block, out LightLevel light) ? light.Block : -1;
+
+        public int SkyLight(BlockCoordinate block) => Lighting.TryGetLight(Terrain, block, out LightLevel light) ? light.Sky : -1;
 
         public Dictionary<ChunkCoordinate, ushort[]> Light() => _tickets.Keys.ToDictionary(c => c, c =>
         {

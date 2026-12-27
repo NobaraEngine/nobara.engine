@@ -18,12 +18,14 @@ namespace Nobara.Lighting.Tests;
 public sealed class LoadedWorldTests
 {
     [Theory]
-    [InlineData(false, "3C219FE46A360C8C2F8FD5BC707AF439E9939E1E13DCA71FB10EABEDE4CDFA53")]
-    [InlineData(true, "3311FA971B2988103517CF60BD5A2B49F36064C28847631DB7FD2525221012F6")]
-    public void AWorldThatLoadsHasTheSameBlocksHeightsAndLight(bool colored, string expected)
+    [InlineData(false, true, "E1E1A57AB5EE46FB94DAFBD3744928A3B53C879C6503BBDA07D26DF0F1F0AD71")]
+    [InlineData(true, true, "E1624601ECB4C3B83D897DB399AD1CD9009456572B9C69FB5A5ED6C40FCE2728")]
+    [InlineData(false, false, "82F92AC898C53BBCCC7EC7AE51C25E16AC720FF2D66018270BFCAAEEB4581F3D")]
+    [InlineData(true, false, "AACDAA10A4C4B2D2694F0AEBC3198B71CE32ED4115B367544CD8A8E18EE0D14B")]
+    public void AWorldThatLoadsHasTheSameBlocksHeightsAndLight(bool colored, bool mist, string expected)
     {
         using var harness = new LightingHarness(colored, developmentMode: false);
-        harness.ConfigureOwner = probe => probe.Loading.AddProvider(probe.Context, new CaveProvider(probe));
+        harness.ConfigureOwner = probe => probe.Loading.AddProvider(probe.Context, new CaveProvider(probe, mist));
         using Engine engine = harness.Start();
         Probe probe = harness.Owner;
         Grid terrain = probe.Terrain;
@@ -52,14 +54,14 @@ public sealed class LoadedWorldTests
         Assert.Equal(expected, Convert.ToHexString(hash.GetHashAndReset()));
     }
 
-    /// <summary>Hills with caves, lamps, colored glass, and mist, from integers alone.</summary>
-    private sealed class CaveProvider(Probe probe) : IChunkProvider
+    /// <summary>Hills with caves, lamps, colored glass, and mist, which alone takes light from the sky, from integers alone.</summary>
+    private sealed class CaveProvider(Probe probe, bool mist) : IChunkProvider
     {
         private uint[] _blocks = [];
 
         public bool Accepts(in ChunkRequest request)
         {
-            if (_blocks.Length == 0) _blocks = [probe.State("stone"), probe.State("lamp"), probe.State("redlamp"), probe.State("torch"), probe.State("blueglass"), probe.State("mist")];
+            if (_blocks.Length == 0) _blocks = [probe.State("stone"), probe.State("lamp"), probe.State("redlamp"), probe.State("torch"), probe.State("blueglass"), probe.State(mist ? "mist" : "redglass")];
             return request.IsTerrain;
         }
 

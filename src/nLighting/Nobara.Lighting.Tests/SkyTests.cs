@@ -125,6 +125,45 @@ public sealed class SkyTests : IDisposable
     }
 
     [Fact]
+    public void AChunkThatLoadsAndLowersTheHeightsOfItsColumnIsInTheOpen()
+    {
+        var provider = new HeightProvider();
+        _harness.ConfigureOwner = probe => probe.Loading.AddProvider(probe.Context, provider);
+        using Engine engine = _harness.Start();
+        Probe probe = _harness.Owner;
+
+        // The heights know a roof in a chunk that is not loaded, and that is gone when it loads.
+        provider.Height = 40;
+        Load(0);
+        Assert.Equal(0, probe.Light(probe.Terrain, 5, 5, 5).Sky);
+        provider.Height = int.MinValue;
+        Load(1);
+        foreach (int y in new[] { 0, 5, 31, 32, 40, 41, 63 }) Assert.Equal(15, probe.Light(probe.Terrain, 5, y, 5).Sky);
+
+        void Load(int y)
+        {
+            probe.Hold(0, y, 0);
+            _harness.RunUntil(engine, () => probe.Loading.GetStatus(probe.Terrain, new ChunkCoordinate(0, y, 0)).IsLoaded);
+            _harness.Tick(engine);
+        }
+    }
+
+    [Fact]
+    public void AnOpaqueModelThatMovesTheHeightOfItsColumnShadesIt()
+    {
+        using var harness = new LightingHarness(blocks: LightingHarness.Blocks + "<Block><Name>Fence</Name><Content><Shape>shape:nobara.model</Shape></Content></Block>");
+        using Engine engine = harness.Start();
+        Probe probe = harness.Owner;
+        Grid grid = probe.CreateGrid();
+        probe.Set(grid, (16, 25, 16, probe.State("fence")));
+        harness.Tick(engine);
+        Assert.Equal(14, probe.Light(grid, 16, 20, 16).Sky);
+        probe.Set(grid, (16, 25, 16, 0));
+        harness.Tick(engine);
+        Assert.Equal(15, probe.Light(grid, 16, 20, 16).Sky);
+    }
+
+    [Fact]
     public void FiltersTakeTheirSmallestComponentFromTheSky()
     {
         using Engine engine = _harness.Start();
@@ -150,6 +189,19 @@ public sealed class SkyTests : IDisposable
             && (!holdGround || probe.Loading.GetStatus(probe.Terrain, new ChunkCoordinate(0, -1, 0)).IsLoaded));
         _harness.Tick(engine);
         return engine;
+    }
+
+    /// <summary>A terrain of air whose chunks bring the height of their column, as a server gives it.</summary>
+    private sealed class HeightProvider : IChunkContentProvider
+    {
+        private readonly int[] _heights = new int[1024];
+
+        public int Height { set => Array.Fill(_heights, value); }
+
+        public ChunkOffer Offer(in ChunkRequest request) => request.IsTerrain ? ChunkOffer.Accepted : ChunkOffer.Declined;
+
+        [HotPath]
+        public void Produce(in ChunkRequest request, ChunkContent content) => content.SetColumnHeights(_heights);
     }
 
     private sealed class TestTerrainOptions

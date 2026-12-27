@@ -86,17 +86,17 @@ public sealed class LayerTests
         Assert.Equal(15, world.Probe.Light(grid, 10, 1, 10).Sky);
         SortedDictionary<(int, int, int), ushort[]> clear = world.Probe.Dump(grid);
 
-        // One level per block, and one for the filter.
+        // The filter alone, once per cell.
         world.Set(0, grid, [.. Enumerable.Range(1, 9).Select(y => (10, y, 10, Murk))]);
         world.Tick();
         Assert.Equal(15, world.Probe.Light(grid, 10, 10, 10).Sky);
-        Assert.Equal([13, 11, 9, 7, 5, 3, 1, 0, 0], Enumerable.Range(1, 9).Reverse().Select(y => world.Probe.Light(grid, 10, y, 10).Sky));
+        Assert.Equal([14, 13, 12, 11, 10, 9, 8, 7, 6], Enumerable.Range(1, 9).Reverse().Select(y => world.Probe.Light(grid, 10, y, 10).Sky));
 
         // Light that emits without a filter covers nothing.
         world.Set(0, grid, [.. Enumerable.Range(1, 9).Select(y => (10, y, 10, y > 4 ? Glow : Murk))]);
         world.Tick();
         Assert.Equal(15, world.Probe.Light(grid, 10, 5, 10).Sky);
-        Assert.Equal(13, world.Probe.Light(grid, 10, 4, 10).Sky);
+        Assert.Equal(14, world.Probe.Light(grid, 10, 4, 10).Sky);
 
         world.Set(0, grid, [.. Enumerable.Range(1, 9).Select(y => (10, y, 10, (byte)0))]);
         world.Tick();
@@ -171,9 +171,8 @@ public sealed class LayerTests
         world.Sources[0].OnLoad = chunk => chunk.Coordinate == new ChunkCoordinate(0, 1, 0) ? [.. from x in Enumerable.Range(0, 32) from z in Enumerable.Range(0, 32) select ((ushort)(x + (32 * z)), Murk)] : [];
         IDisposable ticket = probe.Loading.AddTicket(probe.Context, terrain, new ChunkCoordinate(0, 1, 0), TicketLevel.Loaded);
         world.Settle();
-        Assert.Equal(13, probe.Light(terrain, 16, 32, 16).Sky);
-        Assert.Equal(12, probe.Light(terrain, 16, 31, 16).Sky);
-        Assert.Equal(0, probe.Light(terrain, 16, 4, 16).Sky);
+        foreach (int y in new[] { 32, 31, 4 }) Assert.Equal(14, probe.Light(terrain, 16, y, 16).Sky);
+        Assert.Equal(0, probe.Light(terrain, 16, 3, 16).Sky);
 
         ticket.Dispose();
         world.Tick(2);

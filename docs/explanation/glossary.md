@@ -1387,7 +1387,8 @@ The light that a block or a fluid emits, declared by the free property
 
 The levels that a block or a fluid takes from the light that crosses it, on top of the
 level lost at each block, declared by the free property `<LightFilter>`;
-with color, each component on its own. See [voxel
+with color, each component on its own. The sky that falls straight down loses the
+filter only. See [voxel
 lighting](voxel-lighting.md#sources-and-filters).
 
 ### Light focus
@@ -2296,9 +2297,9 @@ module sheet](../../src/nNetwork/README.md#entity-replication).
 ### Sky light
 
 The light channel that tells how much a block is exposed to the sky, from 0
-to 15: 15 above the highest opaque block of its column, or above the highest
-cell of a [light layer](#light-layer) that filters it, and spread from there
-under it. It does not follow the time of day. See [voxel
+to 15: 15 above the highest opaque block of its column, less each [light
+filter](#light-filter) that the sky crosses on its way straight down, and spread
+from there. It does not follow the time of day. See [voxel
 lighting](voxel-lighting.md#the-sky).
 
 ### Slot

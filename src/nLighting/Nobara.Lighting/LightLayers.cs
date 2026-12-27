@@ -72,7 +72,7 @@ public sealed class LightLayer : IDisposable
     internal bool Emits { get; private set; }
 
     /// <summary>Gets whether a kind takes light from the sky.</summary>
-    internal bool CoversSky { get; private set; }
+    internal bool FiltersSky { get; private set; }
 
     /// <summary>Gets whether the layer was removed.</summary>
     public bool IsRevoked { get; internal set; }
@@ -116,7 +116,7 @@ public sealed class LightLayer : IDisposable
             Filters[kind] = sources.PackFilter(LightSourceRegistry.Pack(effect.Filter));
             _keys[kind] = ((ulong)Emissions[kind] << 16) | Filters[kind];
             Emits |= Emissions[kind] != 0;
-            CoversSky |= Filters[kind] >> 12 != 0;
+            FiltersSky |= Filters[kind] >> 12 != 0;
         }
     }
 
@@ -203,9 +203,6 @@ internal sealed class LayerCells(LightLayer layer)
         return filter;
     }
 
-    /// <summary>Tells whether a layer takes light from the sky in a cell.</summary>
-    public static bool CoversSky(LayerCells? cells, int index) => AddFilter(cells, index, 0) >> 12 != 0;
-
     /// <summary>Tells whether a layer of the chain has a kind that emits light.</summary>
     public static bool AnyEmits(LayerCells? cells)
     {
@@ -218,28 +215,14 @@ internal sealed class LayerCells(LightLayer layer)
     }
 
     /// <summary>Tells whether a layer of the chain has a kind that takes light from the sky.</summary>
-    public static bool AnyCoversSky(LayerCells? cells)
+    public static bool AnyFiltersSky(LayerCells? cells)
     {
         for (; cells is not null; cells = cells.Next)
         {
-            if (cells.Layer.CoversSky) return true;
+            if (cells.Layer.FiltersSky) return true;
         }
 
         return false;
-    }
-
-    /// <summary>Gets the highest layer of cells, from 0 to 31, that takes light from the sky in a column of blocks.</summary>
-    /// <param name="cells">The layers of the chunk.</param>
-    /// <param name="column">The column, by <c>x + 32 z</c>.</param>
-    /// <returns>The layer, or -1.</returns>
-    public static int GetTop(LayerCells? cells, int column)
-    {
-        for (int y = 31; y >= 0; y--)
-        {
-            if (CoversSky(cells, column + (1024 * y))) return y;
-        }
-
-        return -1;
     }
 
     /// <summary>Gets a number that stands for what the layers do to light in a chunk: 0 without a layer.</summary>

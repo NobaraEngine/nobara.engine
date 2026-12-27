@@ -211,8 +211,9 @@ darker than its shore. Each context does it for its own layer, server or client.
   cell of air, and not at all below. A flow whose amounts vary starts no propagation: only a
   cell that crosses that amount, or gets another fluid, does.
 - A filter that takes something from every component dims the sky from the surface down:
-  one level per block, and the filter. With `<LightFilter>1</LightFilter>`, the sky is 13
-  in the first cell of water, 11 in the next, and none from the eighth on.
+  the filter alone, once per cell. With `<LightFilter>1</LightFilter>`, the sky is 14
+  in the first cell of water, 13 in the next, and none from the fifteenth on. A darker
+  water takes a stronger filter.
 - Without such a fluid, nFluid adds nothing to the light, and its cost is none.
 
 ### Reactions

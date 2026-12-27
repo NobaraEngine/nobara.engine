@@ -76,8 +76,8 @@ did without layers.
 The light of every block follows one rule: a block holds the brightest of
 its own sources and of the light of each neighbor whose shared face is open,
 minus one level per block and minus its own filter. The sources of a block
-are its emission and, for the sky channel, full sky when it is exposed (see
-[the sky](#the-sky)). Each component of the block channel, and the sky
+are its emission and, for the sky channel, the sky that falls straight down on it
+(see [the sky](#the-sky)). Each component of the block channel, and the sky
 channel, follows the rule on its own.
 
 For a source of 14 in open air, the block beside it holds 13, the next one
@@ -140,13 +140,19 @@ blocks: a cave lit by its opening holds 14 just inside, 13 one block
 further, and goes dark when the opening closes. A filter takes its smallest
 component from the sky, which is white light.
 
-A light layer that filters the sky, such as water, makes the light under it
-indirect. From its highest cell down, a column is no longer exposed: the sky
-enters that cell from above by the rule, one level and the filter less per
-block. The bottom of a lake is thus darker than its shore, and light also comes
-in from the sides, near a glass wall. The height map of nVoxel knows opaque
-blocks only and does not move; nLighting raises its own copy of the heights.
-Filters of blocks do not do this: the sky stays full under tinted glass.
+A cell that filters the sky without closing it, such as tinted glass or water,
+dims what falls straight down. This **direct sky** loses the filters it crosses,
+and nothing else: a room under a glass of filter 3 is at 12 from its ceiling to its
+floor, however high it is. If it also lost one level per block, a tall greenhouse
+would be dark at the ground. In water of filter 1, where every cell filters, the
+sky is 14, 13, 12, and so on: the bottom of a lake is darker than its shore. Beside
+the direct sky, the ordinary rule applies: light that comes in from the side of a
+glass roof loses one level per block.
+
+The height map of nVoxel knows opaque blocks only and does not move. nLighting
+keeps, next to its copy, the height where each level of the direct sky ends in
+each column. The direct sky never grows on its way down, so fifteen heights
+describe a column whatever its depth. A column that nothing filters keeps one.
 
 The sky channel is a stored value: the time of day never starts the
 propagation again. A day and night cycle scales the sky channel when it is
@@ -155,22 +161,24 @@ sky channel with the time of its own cycle.
 
 ```mermaid
 flowchart TB
-    H[Height of the column] -->|above| S[Sky 15]
-    H -->|below| P[Spread from the exposed blocks beside it]
+    H[Height of the column] -->|above| S[Sky 15, minus the filters above]
+    H -->|below| P[Spread from the brighter blocks beside it]
 ```
 
-When the height of a column moves, the blocks between the old and the new
-height change exposure and their light is corrected like any other change:
+When the direct sky of a column moves, the light of the blocks where its level
+differs is corrected like any other change:
 
 - a block placed on the surface shades the column under it;
 - a block broken on the surface opens it to the sky;
+- a pane of tinted glass placed or broken dims or brightens what is under it;
 - a chunk that loads above can raise the height of its columns, and shade
   the chunks below it.
 
 Space above a column that is not loaded counts as sky. A chunk of a deep
 cave loaded alone, with nothing known above it, is thus lit as if it were in
 the open, until a chunk above it loads, or until a save or the network gives
-the height of its column.
+the height of its column. A filter in a chunk that is not loaded is not known
+either: a pocket of air under it is lit as in the open until that chunk loads.
 
 ## Saved light
 
@@ -185,8 +193,10 @@ than the one its light came from. What is wrong can only have come in through a
 face, and that is where nLighting looks when two neighbors are loaded. A block
 of the face that neither a source nor a brighter neighbor explains loses its
 light, through the removal queue; one that can light the other side joins the
-addition queue. Where the height of a column changed while the chunk was away,
-the sky is corrected in the same way. A face that agrees costs its comparison,
+addition queue. The light is also saved with the direct sky that entered the
+chunk from above: where another one enters when it loads, the sky is corrected
+in the same way. While the chunk above is not loaded, that number stands for the
+filters there, so that a chunk under a sea that loads first is not lit twice. A face that agrees costs its comparison,
 and no propagation.
 
 The fluids of a chunk are saved beside its light, by another module, and may
