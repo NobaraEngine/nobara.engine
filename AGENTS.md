@@ -96,11 +96,10 @@ later is required; Node.js is required for markdownlint.
   `dotnet build-server shutdown` so no build node keeps the old task assembly). The tests of the SDK pack
   it themselves; the tests of the core build sample modules with the packed SDK of `artifacts/packages`.
 - Tests that need a GPU (an OpenGL 4.6 driver that loads SPIR-V) carry
-  `[Trait("Category", "GPU")]`. The CI runs every other test, with
-  `--filter "Category!=GPU"`, since its runner has no such driver; run them on
-  a machine with a GPU before opening a pull request that changes graphics
-  code. Tests that open a window without a GPU carry the category `Window`
-  and run in the CI.
+  `[Trait("Category", "GPU")]`. The CI skips them, since its runner has no
+  such driver; run them on a machine with a GPU before opening a pull request
+  that changes graphics code. Tests that open a window without a GPU carry
+  the category `Window` and run in the CI.
 - Tests that need an audio output device carry `[Trait("Category", "Audio")]`
   and the CI skips them (`--filter "Category!=GPU&Category!=Audio"`); run them
   on a machine with an output before opening a pull request that changes
