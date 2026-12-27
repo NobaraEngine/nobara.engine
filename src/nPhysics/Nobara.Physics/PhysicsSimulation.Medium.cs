@@ -480,6 +480,7 @@ internal sealed partial class PhysicsSimulation
     private void ImmerseCharacter(ref CharacterRecord record, in CharacterBody body, ref CharacterState state)
     {
         record.Medium = default;
+        record.IsMediumUnknown = false;
         state.Immersion = 0;
         state.MediumDensity = 0;
         state.IsHeadImmersed = false;

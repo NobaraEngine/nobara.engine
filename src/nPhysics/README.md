@@ -736,7 +736,7 @@ of the box that is in the medium (`Immersion`), whether the point at
 (`MediumDensity`). nPhysics has no rule for swimming nor for drowning: the
 guide [React to the immersion of a character](../../docs/guides/react-to-the-immersion-of-a-character.md)
 writes some. A step takes the forces from the medium where the step before
-ended.
+ended. These values are 0 until the first step of a character.
 
 ### Crushes
 
@@ -940,7 +940,9 @@ public sealed class Lake : IMediumProvider
 The members of `IMediumProvider` are hot path code, called on the loop
 thread, during the step and, on a client, during the replay of the inputs. An
 exception is charged to the module that added the provider, which then
-describes nothing at that place. On a client, a provider describes the same
+describes nothing at that place. nPhysics declares the reads of
+`IVoxelWorlds.ChunkAccess` and of `WorldTransform`; a tick system that calls
+`TrySampleMedium` or `TrySampleMediumBox` declares the first itself. On a client, a provider describes the same
 medium as on the server, or the prediction is corrected.
 
 ### Backends

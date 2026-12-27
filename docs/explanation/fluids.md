@@ -330,6 +330,13 @@ both and the time of the change, and the two chunks of a border would have to st
 same time, or the surface would open between them. The updates are close enough, and the
 threshold small enough, for the steps to be small.
 
+## Bodies in a fluid
+
+With nPhysics, a fluid of the terrain lifts, slows, and carries the bodies and the
+characters in it, and grids float. nFluid only says what fills a place: the density, the
+drag, and the current toward the lower cells. nPhysics applies the forces, as
+[Bodies in a medium](physics.md#bodies-in-a-medium) explains.
+
 ## The light of a fluid
 
 A fluid may emit light or filter it, with the same free properties as a block. nFluid

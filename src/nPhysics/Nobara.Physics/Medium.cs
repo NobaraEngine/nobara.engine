@@ -43,7 +43,9 @@ public readonly record struct DisplacedVolume(Vector3 Center, Vector3 HalfSize, 
 /// <remarks>
 /// nPhysics asks it during the step, on the loop thread, and again when a
 /// client replays the movement of its player: the answer depends on the place
-/// only, and is the same on both sides for the same medium.
+/// only, and is the same on both sides for the same medium. There, it may read
+/// the chunks and the transforms, whose reads nPhysics declares. A module that
+/// samples the medium itself is asked from its own system.
 /// </remarks>
 public interface IMediumProvider
 {

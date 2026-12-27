@@ -503,6 +503,7 @@ public interface IPhysicsSystem
     void SetDisplacement(BodyHandle body, ReadOnlySpan<DisplacedVolume> volumes);
 
     /// <summary>Asks the providers of medium what fills a point; the first that describes it with a density above 0 answers.</summary>
+    /// <remarks>A provider may read chunks: a tick system that calls it declares the read of <c>IVoxelWorlds.ChunkAccess</c>.</remarks>
     /// <param name="dimension">The dimension.</param>
     /// <param name="position">The point.</param>
     /// <param name="sample">The medium.</param>
@@ -510,6 +511,7 @@ public interface IPhysicsSystem
     bool TrySampleMedium(DimensionId dimension, in WorldPosition position, out MediumSample sample);
 
     /// <summary>Asks the providers of medium what fills a box along the axes of the world; the first whose medium fills a part of it answers.</summary>
+    /// <remarks>A provider may read chunks: a tick system that calls it declares the read of <c>IVoxelWorlds.ChunkAccess</c>.</remarks>
     /// <param name="dimension">The dimension.</param>
     /// <param name="center">The center of the box.</param>
     /// <param name="halfSize">Half the size of the box, in blocks.</param>
@@ -530,6 +532,7 @@ public interface IPhysicsSystem
     /// <see cref="BodyVelocity"/>. It adds <see cref="CharacterBody"/>,
     /// <see cref="CharacterState"/>, and, when the entity lacks them,
     /// <see cref="MovementIntent"/> and <see cref="BodyVelocity"/>.
+    /// Its immersion reads 0 until its first step.
     /// </summary>
     /// <param name="dimension">The dimension of the entity.</param>
     /// <param name="entity">An entity with a world transform, no parent, and no body; it starts where it is, with the velocity of its <see cref="BodyVelocity"/> if it has one.</param>

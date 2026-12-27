@@ -238,7 +238,8 @@ each context answers from its own layer, server or client.
   less than an eighth of a block, and a surface that is flat to about a unit per cell has none.
 - Each column of a box has the current of its highest cell of fluid.
 
-`IPhysicsSystem.TrySampleMedium` and `TrySampleMediumBox` give a module the same answers.
+`IPhysicsSystem.TrySampleMedium` and `TrySampleMediumBox` give a module the same answers; the
+tick system that calls them declares the read of `IVoxelWorlds.ChunkAccess`.
 
 ### Reactions
 

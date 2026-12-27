@@ -95,7 +95,8 @@ internal sealed partial class PhysicsSimulation
         record.Velocity = world.Has(entity, _velocityComponent) ? world.Read(entity, _velocityComponent).Linear : Vector3.Zero;   // a character back from a ragdoll goes on with its velocity
         world.Add(entity, _characterComponent, character);
         var state = new CharacterState { Slot = slot, Velocity = record.Velocity };
-        ImmerseCharacter(ref record, Sanitize(character), ref state);
+        record.IsMediumUnknown = true;   // its first step samples it: a provider may read chunks, which the system that adds a character does not declare
+        record.Medium = default;
         world.Add(entity, _characterStateComponent, state);
         if (!world.Has(entity, _intentComponent))
         {
@@ -212,6 +213,11 @@ internal sealed partial class PhysicsSimulation
             inherited = record.Velocity - state.Velocity;   // its module still gives a velocity relative to that grid
             state.Velocity = record.Velocity;
             state.Support = EntityId.Null;
+        }
+
+        if (record.IsMediumUnknown)
+        {
+            ImmerseCharacter(ref record, body, ref state);
         }
 
         WorldTransform transform = world.Read(entity, _transform);
@@ -1301,5 +1307,8 @@ internal sealed partial class PhysicsSimulation
 
         /// <summary>The medium the character was in after its last step, which its next step meets.</summary>
         public MediumBoxSample Medium;
+
+        /// <summary>Whether the medium was not sampled since the character was added.</summary>
+        public bool IsMediumUnknown;
     }
 }

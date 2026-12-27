@@ -3,7 +3,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 using System.Numerics;
+using Nobara.Core;
+using Nobara.Core.Jobs;
 using Nobara.Core.Mathematics;
+using Nobara.Entity;
 using Nobara.Game;
 using Nobara.Physics;
 using Nobara.Voxel;
@@ -41,6 +44,42 @@ public sealed class FluidMediumTests
         PhysicsOf(world.Harness).TrySampleMediumBox(DimensionId.Default, At(world, center.X, center.Y, center.Z), halfSize, out MediumBoxSample sample) ? sample : null;
 
     private static float Fraction(FluidWorld world, Vector3 center, float halfSize) => Box(world, center, new Vector3(halfSize))?.Fraction ?? 0;
+
+    [Fact]
+    public void ACharacterAddedByASystemThatReadsNoChunkIsInTheFluidFromItsFirstStep()
+    {
+        FluidWorld? world = null;
+        EntityId swimmer = default;
+        using FluidWorld started = new(Fluids, physics: true, initialize: context =>
+        {
+            IEntityWorlds entities = context.Resolve<IEntityWorlds>();
+            JobData Data<T>()
+                where T : unmanaged => entities.TryGetComponent(out ComponentType<T> type) ? entities.GetComponent(type).Data : throw new InvalidOperationException(typeof(T).Name);
+            context.Resolve<ITickSchedule>().AddSystem(context, "example.game.spawn", TickStages.Intents, new Spawn(() =>
+            {
+                if (world is null || !swimmer.IsNull) return;
+                EntityWorld place = entities.TryGet(DimensionId.Default, out EntityWorld? found) ? found! : throw new InvalidOperationException();
+                swimmer = place.Create(place.GetArchetype(entities.WorldTransform));
+                place.Set(swimmer, entities.WorldTransform, new WorldTransform(At(world, 4, 1, 4), Quaternion.Identity, Vector3.One));
+                context.Resolve<IPhysicsSystem>().AddCharacter(DimensionId.Default, swimmer, CharacterBody.Default);
+            }), new TickSystemOptions
+            {
+                Writes = [entities.Structure, entities.GetComponent(entities.WorldTransform).Data, entities.GetComponent(entities.LocalTransform).Data, entities.GetComponent(entities.ParentLink).Data, Data<MovementIntent>(), Data<CharacterBody>(), Data<CharacterState>(), Data<BodyVelocity>(), Data<PhysicsBody>()],
+            });
+        });
+        Put(started, "oil", 255, Cells(0, 8, 0, 5, 0, 8));
+        world = started;
+
+        started.Harness.Tick();
+
+        IEntityWorlds worlds = started.Harness.Context.Resolve<IEntityWorlds>();
+        Assert.False(swimmer.IsNull);
+        Assert.True(worlds.TryGetComponent(out ComponentType<CharacterState> component));
+        Assert.True(worlds.TryGet(DimensionId.Default, out EntityWorld? inhabited));
+        CharacterState state = inhabited!.Read(swimmer, component);
+        Assert.Equal((1f, true), (state.Immersion, state.IsHeadImmersed));
+        Assert.Equal(0, state.Velocity.Y, 0.01f);   // the oil, of its own density, holds it from its first step
+    }
 
     [Fact]
     public void APointIsInTheFluidUnderItsSurface()
@@ -269,4 +308,9 @@ public sealed class FluidMediumTests
     }
 
     private static void AssertClose(Vector3 expected, Vector3 actual) => Assert.True(Vector3.Distance(expected, actual) < 1e-4f, $"{actual} instead of {expected}.");
+
+    private sealed class Spawn(Action action) : ITickSystem
+    {
+        public void Run(in TickTime time) => action();
+    }
 }
