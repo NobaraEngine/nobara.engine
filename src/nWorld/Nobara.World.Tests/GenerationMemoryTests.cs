@@ -27,10 +27,10 @@ public sealed class GenerationMemoryTests
     [Fact]
     public void TheMemoryOfTheChunksIsUsedAgain()
     {
-        using var world = new GeneratedWorld();
+        using var world = new GeneratedWorld(w => w.Harness.Defaults[WorldSettings.ProtoChunkLimit] = "1024");
         long least = long.MaxValue;
 
-        // The first rounds fill the pools.
+        // The first rounds reach the limit; from there, a new chunk takes the memory of an old one.
         for (int round = 0; round < 10 && least > Limit; round++)
         {
             ChunkCoordinate[] area = GeneratedWorld.Box(3, -2, 2, round * 20);
