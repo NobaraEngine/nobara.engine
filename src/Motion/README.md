@@ -17,7 +17,8 @@ nPhysics, which alone writes the transform of a grid; it is the API through
 which modules move grids: a ship, a lift, a piston. It links grids to each
 other, or to the terrain, by hinges, sliders, and fixed joints with motors,
 and lets the game decide what happens when a kinematic grid crushes a
-character. A grid that no module gives to Motion stays still. How a grid body
+character. In a [medium](../../docs/explanation/glossary.md#medium) such as
+water, its solid blocks lift it. A grid that no module gives to Motion stays still. How a grid body
 fits with nPhysics is described in
 [Grids that move](../../docs/explanation/moving-grids.md); the guide
 [Move a grid](../../docs/guides/move-a-grid.md) moves an airship and a lift,
@@ -155,6 +156,38 @@ Motion starts:
   counts the grid again. A grid whose blocks weigh nothing has a mass of
   1 kilogram.
 
+### Buoyancy
+
+A dynamic grid floats, sinks, leans, and drifts in the
+[medium](../../docs/explanation/glossary.md#medium) that a module describes
+to nPhysics, such as the fluids of the terrain with nFluid. There is nothing
+to call. A kinematic or frozen grid feels no medium.
+
+- A block displaces the volume of its collision boxes, those that overlap
+  counted once; with a shape that says what it leaves to fluids
+  (`ShapeEvaluation.FluidCapacity`), the rest of its cell. A block without
+  either displaces nothing, and still weighs.
+- Only the solid blocks count: the air in a hull is as the water around. A
+  hull of a material lighter than the water floats, one of a heavier material
+  sinks. A block of the default weight, 1,000 kilograms, has the density of
+  water.
+- The blocks are gathered in cubic groups, whose size follows the number of
+  blocks. A grid takes the smaller size again at half the limit or fewer.
+
+  | Blocks | Side of a group |
+  | --- | --- |
+  | up to 64 | 1 |
+  | up to 512 | 2 |
+  | up to 16,384 | 4 |
+  | up to 131,072 | 8 |
+  | more | 16 |
+
+- Motion gives the groups to nPhysics (`IPhysicsSystem.SetDisplacement`) when
+  blocks change, and adds up again only the groups of these blocks. nPhysics
+  applies the forces.
+- The gravity scale of a grid changes its weight, and not the push of the
+  medium.
+
 ### Collision with voxels
 
 A dynamic grid body collides with the terrain, with the grids that are not
@@ -288,7 +321,7 @@ CrushHandlerHandle handle = motion.AddCrushHandler(context, new FerryRule(), pri
 
 The tick system `nobara.motion.grids` runs in the stage `Physics`, before
 `nobara.physics.step`. For each grid whose blocks changed, it gives nPhysics
-the new mass, inertia, and shape; it applies the forces of the gravity
+the new mass, inertia, shape, and displaced volumes; it applies the forces of the gravity
 scales; it destroys the shapes that the last step stopped using; and it
 forgets the joints that nPhysics destroyed with one of their bodies, with
 their anchor in the terrain. A system that moves grids runs before it.
@@ -361,6 +394,13 @@ Motion reads the free property `Weight` of the blocks, and its qualified form
   depends on its instance included.
 - The center of mass of a block whose shape depends on its instance is the
   middle of its collision boxes: a shape cannot give one of its own.
+- A grid does not push the medium away, and the inside of a hull is not dry:
+  a hull of iron sinks, however hollow.
+- While the surface crosses a group of blocks, the group counts as filled
+  evenly: a raft one block thick leans up to a fifth more than its blocks
+  would make it.
+- A grid whose blocks weigh next to nothing bobs at the surface instead of
+  coming to rest.
 - A small grid scans the chunks of its grid in memory each time it changes.
 - A client does not predict the grids: the grid a player steers answers after
   a round trip and the interpolation delay of the replicated entities.

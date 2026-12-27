@@ -122,7 +122,7 @@ public sealed class GridCollisionTests(ITestOutputHelper output)
         var motion = (MotionSystem)scene.Motion;
         Grid grid = scene.Grid(scene.At(16, 0, 16), scene.State("wood"), MotionScene.Box(-1, 0, -1, 1, 0, 1));
         scene.Motion.Add(grid);
-        scene.Tick();
+        scene.Tick(2);   // the first step compiles its methods, which can take longer than a tick: a calm one follows
 
         motion.SimulateLoad(0.8);
         motion.SimulateLoad(0.8);

@@ -113,7 +113,7 @@ movement of the local player (see
 
 | Member | Use |
 | --- | --- |
-| `IPhysicsSystem` | Shapes (`CreateSphere`, `CreateCapsule`, `CreateBox`, `CreateCylinder`, `CreateConvexHull`, `CreateCompound`, `CreateMesh`, `CreateVoxels`, `GetShape`, `DestroyShape`), the voxel collision of grid bodies (`SetVoxelCollision`), bodies (`AddBody`, `RemoveBody`, `IsAlive`, `TryGetBody`, `GetState`), commands, joints (`CreateJoint`, `SetMotor`, `DestroyJoint`), characters (`AddCharacter`, `RemoveCharacter`, `IsCharacter`, `SetCrushResolver`), the prediction of the player (`Prediction`), queries (`RayCast`, `RayCastAll`, `Sweep`, `SweepAll`, `Overlap`, and the batches `RayCast` and `Sweep`), providers of medium (`AddMediumProvider`, `TrySampleMedium`, `TrySampleMediumBox`), the end of the steps (`SubscribeStepEnd`), and the counts (`Regions`, `Worlds`, `Statistics`, `BackendName`, `Substeps`, `Gravity`). |
+| `IPhysicsSystem` | Shapes (`CreateSphere`, `CreateCapsule`, `CreateBox`, `CreateCylinder`, `CreateConvexHull`, `CreateCompound`, `CreateMesh`, `CreateVoxels`, `GetShape`, `DestroyShape`), the voxel collision of grid bodies (`SetVoxelCollision`), bodies (`AddBody`, `RemoveBody`, `IsAlive`, `TryGetBody`, `GetState`), commands, joints (`CreateJoint`, `SetMotor`, `DestroyJoint`), characters (`AddCharacter`, `RemoveCharacter`, `IsCharacter`, `SetCrushResolver`), the prediction of the player (`Prediction`), queries (`RayCast`, `RayCastAll`, `Sweep`, `SweepAll`, `Overlap`, and the batches `RayCast` and `Sweep`), providers of medium (`AddMediumProvider`, `TrySampleMedium`, `TrySampleMediumBox`), what a body displaces (`SetDisplacement`), the end of the steps (`SubscribeStepEnd`), and the counts (`Regions`, `Worlds`, `Statistics`, `BackendName`, `Substeps`, `Gravity`). |
 | `QueryShape`, `QueryFilter`, `PhysicsHit`, `PhysicsHitKind`, `RayQuery`, `SweepQuery` | The shapes, filters, and results of the queries. |
 | `ContactReporting`, `ContactEvent`, `ContactEvents` | How a body reports its contacts, the events, and their fixed rules. |
 | `GridVoxelCollision`, `VoxelContactMode`, `VoxelContactCounts` | How the body of a grid collides with the voxels of other grids: its surface cells, what they test, the budget of a pair, and the work done. |
@@ -126,6 +126,7 @@ movement of the local player (see
 | `ICrushResolver`, `CharacterCrush`, `CrushResponse`, `CrushResponseKind`, `CrushResolverHandle` | What happens when a kinematic grid crushes a character. |
 | `IPhysicsStepObserver`, `PhysicsStepEnd`, `BodyPose`, `CharacterStep`, `CharacterLanding`, `PhysicsStepSubscription` | The end of each step, with the bodies whose transform it wrote, the contact events, and the steps and landings of the characters. |
 | `IMediumProvider`, `MediumSample`, `MediumBoxSample`, `MediumProviderHandle` | What fills a point or a box, as a fluid module describes it. |
+| `DisplacedVolume` | A part of what a body displaces, given instead of its shape. |
 | `PhysicsRegionInfo`, `PhysicsWorldInfo`, `PhysicsStatistics` | The regions, the physics worlds, and the counts after the last step. |
 | `PhysicsFrame` | The conversions between positions in the world and positions in a physics world. |
 | `IPhysicsBackends`, `IPhysicsBackend`, `IPhysicsShapeSource`, `PhysicsBackendWorld`, `PhysicsWorldOptions`, `PhysicsStepSettings`, `BackendBody`, `BackendBodyState`, `BackendJoint`, `VoxelChunkCollider`, `VoxelChunkCells`, `VoxelGridCells`, `BackendQuery`, `BackendQueryHit`, `BackendContact` | The interface of a backend, for the extensions that provide one. |
@@ -922,10 +923,18 @@ public sealed class Lake : IMediumProvider
   along its axis nearest the vertical are sampled, one box for a sphere, or
   one box for each child of a compound: a plank turns level, and a body
   floats where it displaces its mass. The volume is the one of its shape.
+- **Volumes of its own.** `SetDisplacement` gives a body the volumes it
+  displaces instead of its shape: boxes in the frame of its entity, each with
+  the volume spread in it. Each is sampled as one box, or as four columns when
+  the body has 8 or fewer. The body of a grid displaces nothing until it is
+  given its volumes: Motion gives those of the solid blocks.
 - **Sleep.** A floating body falls asleep as one on the ground does. A
   sleeping body samples the medium every 8 steps, and wakes when its forces
   changed by more than 0.1 block per square second (0.5 at the first step that
-  finds it asleep); a provider added or removed is seen at the next step.
+  finds it asleep); a provider added or removed is seen at the next step. A
+  body that falls asleep while the medium still moves it, such as a heavy
+  raft that has just begun to lean, is woken until it is balanced, or until
+  something else holds it.
 - **Characters.** See [Characters in a medium](#characters-in-a-medium).
 
 The members of `IMediumProvider` are hot path code, called on the loop
@@ -1275,8 +1284,8 @@ None.
 - A shape of a block that depends on its instance, in a chunk that no physics
   world holds, is evaluated at each step for the characters near it, which
   allocates.
-- A medium does nothing to the bodies of grids, nor to a body whose shape is
-  a mesh or a voxel shape.
+- A medium does nothing to a body whose shape is a mesh or a voxel shape,
+  nor to the body of a grid, until `SetDisplacement` gives its volumes.
 - The medium of a box is found on one vertical line through its middle: a
   column narrower than a wave, or beside the edge of a pool, counts as wholly
   in or out. A provider can answer `TrySampleBox` better.
