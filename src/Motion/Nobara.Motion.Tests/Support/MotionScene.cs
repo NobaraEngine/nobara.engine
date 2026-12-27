@@ -9,6 +9,7 @@ using Nobara.Blocks.Build;
 using Nobara.Core;
 using Nobara.Core.Mathematics;
 using Nobara.Entity;
+using Nobara.Fluid.Build;
 using Nobara.Game;
 using Nobara.Items.Build;
 using Nobara.Physics;
@@ -39,15 +40,19 @@ internal sealed class MotionScene : IDisposable
         <Block><Name>Grass</Name><Content><Shape>shape:nobara.cube</Shape><Collision>none</Collision></Content><Properties><Weight>50</Weight></Properties></Block>
         """;
 
-    private static byte[]? _bundle;
+    private const string Fluids = "<Fluid><Name>Water</Name><Content><Mode>Levels</Mode></Content></Fluid><Fluid><Name>Oil</Name><Content><Mode>Volume</Mode><Density>800</Density></Content></Fluid>";
 
-    public MotionScene(ChunkArea? area = null, WorldPosition? center = null, int smallGridBlocks = 8, Action<MotionProbe>? configure = null, IReadOnlyDictionary<string, string>? settings = null)
+    private static byte[]? _bundle;
+    private static byte[]? _bundleWithFluids;
+
+    public MotionScene(ChunkArea? area = null, WorldPosition? center = null, int smallGridBlocks = 8, Action<MotionProbe>? configure = null, IReadOnlyDictionary<string, string>? settings = null, bool fluids = false)
     {
         Carved = new CarvedShape();
         Center = center ?? WorldPosition.FromBlocks(16, 16, 16);
         Harness.ActiveArea = area ?? new ChunkArea(1, 1);
         Harness.ActiveCenter = Center;
-        Harness.Resources = Bundle();
+        Harness.HasFluids = fluids;
+        Harness.Resources = fluids ? _bundleWithFluids ??= Compile(Fluids) : _bundle ??= Compile(string.Empty);
         Harness.Settings[MotionSettings.SmallGridBlocks] = smallGridBlocks.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach ((string key, string value) in settings ?? new Dictionary<string, string>())
         {
@@ -154,29 +159,24 @@ internal sealed class MotionScene : IDisposable
         Harness.Dispose();
     }
 
-    /// <summary>Compiles the blocks of the tests once.</summary>
-    private static byte[] Bundle()
+    /// <summary>Compiles the blocks of the tests, and other resources.</summary>
+    private static byte[] Compile(string resources)
     {
-        if (_bundle is { } bundle)
-        {
-            return bundle;
-        }
-
         string root = Path.Combine(Path.GetTempPath(), "nobara-motion-blocks", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
-            File.WriteAllText(Path.Combine(root, "blocks.nof"), $"<Nobara version=\"1.0.0\" namespace=\"Example/Test\">{Blocks}</Nobara>");
+            File.WriteAllText(Path.Combine(root, "blocks.nof"), $"<Nobara version=\"1.0.0\" namespace=\"Example/Test\">{Blocks}{resources}</Nobara>");
             var compiler = new ResourceCompiler.ResourceCompiler(new ResourceCompilerOptions
             {
                 ModuleId = MotionHarness.GameId,
                 ResourcesDirectory = root,
-                Dependencies = [CompiledModule.FromAssembly(typeof(Nobara.Items.ItemsModule).Assembly.Location)!, CompiledModule.FromAssembly(typeof(BlocksModule).Assembly.Location)!],
-                Plugins = [new ItemPlugin(), new BlockPlugin()],
+                Dependencies = [CompiledModule.FromAssembly(typeof(Nobara.Items.ItemsModule).Assembly.Location)!, CompiledModule.FromAssembly(typeof(BlocksModule).Assembly.Location)!, CompiledModule.FromAssembly(typeof(Nobara.Fluid.FluidModule).Assembly.Location)!],
+                Plugins = [new ItemPlugin(), new BlockPlugin(), new FluidPlugin()],
             });
             CompilationResult result = compiler.Compile(Directory.EnumerateFiles(root, "*.nof"));
             Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
-            return _bundle = result.Bundle!.ToByteArray();
+            return result.Bundle!.ToByteArray();
         }
         finally
         {
