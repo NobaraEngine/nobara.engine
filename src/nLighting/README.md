@@ -311,7 +311,8 @@ whose oriented shape covers that face (`IShapeRegistry`): a full cube stops it
 on every side, a bottom slab only downward. A block closed on its six faces
 lets its own light out, and no light in. The faces of a block of the shape
 `shape:nobara.model` are open, as nVoxel.Renderer draws them: its shape is a
-box for collision only. The faces of an instance-dependent shape are read
+box for collision only. An opaque one still ends the sky that falls straight down
+its column, as the height maps count it. The faces of an instance-dependent shape are read
 from the block data of each block.
 
 ## Constraints

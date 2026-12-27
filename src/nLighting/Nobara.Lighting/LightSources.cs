@@ -95,6 +95,9 @@ internal readonly struct StateLight
     public const byte Solid = 1;
     public const byte Instance = 2;
 
+    /// <summary>The block is opaque: the height maps may count it even where light crosses it, such as a model.</summary>
+    public const byte Opaque = 4;
+
     [HotPath]
     public StateLight(ushort emission, ushort filter, byte faces, byte flags) => (Emission, Filter, Faces, Flags) = (emission, filter, faces, flags);
 
@@ -107,7 +110,7 @@ internal readonly struct StateLight
     /// <summary>Gets the faces that light does not cross, one bit per <see cref="BlockFace"/>.</summary>
     public byte Faces { get; }
 
-    /// <summary>Gets <see cref="Solid"/> and <see cref="Instance"/>.</summary>
+    /// <summary>Gets <see cref="Solid"/>, <see cref="Instance"/>, and <see cref="Opaque"/>.</summary>
     public byte Flags { get; }
 
     [HotPath]
@@ -208,10 +211,7 @@ internal sealed class LightSourceRegistry : ILightSources
         hash = (hash ^ light.Emission) * 1099511628211;
         hash = (hash ^ light.Filter) * 1099511628211;
         hash = (hash ^ light.Faces) * 1099511628211;
-        hash = (hash ^ light.Flags) * 1099511628211;
-
-        // The height maps read it even where light crosses the block, such as a model.
-        return (hash ^ (ulong)_blocks.GetOpacity(state)) * 1099511628211;
+        return (hash ^ light.Flags) * 1099511628211;
     }
 
     /// <summary>Tells whether a block of a palette takes light from the sky.</summary>
@@ -243,7 +243,9 @@ internal sealed class LightSourceRegistry : ILightSources
             ushort filter = Read(filters[state], "LightFilter", type, problems);
             byte faces = 0;
             byte flags = 0;
-            if (blocks.GetOpacity(state) == BlockOpacity.Opaque && !string.Equals(type.Shape, ModelShape, StringComparison.Ordinal))
+            bool opaque = blocks.GetOpacity(state) == BlockOpacity.Opaque;
+            if (opaque) flags |= StateLight.Opaque;
+            if (opaque && !string.Equals(type.Shape, ModelShape, StringComparison.Ordinal))
             {
                 if (shapes.TryGet(type.Shape, out IBlockShape? shape) && shape!.IsInstanceDependent)
                 {
@@ -304,7 +306,7 @@ internal sealed class LightSourceRegistry : ILightSources
 
     public bool IsOpen(uint state, BlockFace face) => (Get(state).Faces & (1 << (int)face)) == 0;
 
-    /// <summary>Tells whether a change of state can change the light: emission, filter, or closed faces differ.</summary>
+    /// <summary>Tells whether a change of state can change the light: emission, filter, closed faces, or opacity differ.</summary>
     [HotPath]
     internal bool Differs(uint oldState, uint newState)
     {
