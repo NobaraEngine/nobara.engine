@@ -208,7 +208,21 @@ internal sealed class LightSourceRegistry : ILightSources
         hash = (hash ^ light.Emission) * 1099511628211;
         hash = (hash ^ light.Filter) * 1099511628211;
         hash = (hash ^ light.Faces) * 1099511628211;
-        return (hash ^ light.Flags) * 1099511628211;
+        hash = (hash ^ light.Flags) * 1099511628211;
+
+        // The height maps read it even where light crosses the block, such as a model.
+        return (hash ^ (ulong)_blocks.GetOpacity(state)) * 1099511628211;
+    }
+
+    /// <summary>Tells whether a block of a palette takes light from the sky.</summary>
+    internal bool AnyFiltersSky(Palette palette)
+    {
+        for (int entry = 0; entry < palette.Count; entry++)
+        {
+            if (_states[palette.GetEntry(entry)].Filter >> 12 != 0) return true;
+        }
+
+        return false;
     }
 
     /// <summary>Builds the tables of every state.</summary>

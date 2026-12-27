@@ -30,7 +30,7 @@ internal sealed unsafe class LightChunk : IDisposable
     private ushort _uniform;
     private bool _disposed;
 
-    public LightChunk(Grid grid, ChunkCoordinate coordinate, Chunk blocks, bool colored, SkyColumn column, ushort initial)
+    public LightChunk(Grid grid, ChunkCoordinate coordinate, Chunk blocks, bool colored, SkyColumn column)
     {
         Grid = grid;
         Coordinate = coordinate;
@@ -38,7 +38,6 @@ internal sealed unsafe class LightChunk : IDisposable
         _colored = colored;
         Column = column;
         BaseY = coordinate.Y * VoxelCoordinates.ChunkSize;
-        _uniform = initial;
     }
 
     public Grid Grid { get; }
@@ -48,7 +47,7 @@ internal sealed unsafe class LightChunk : IDisposable
     /// <summary>Gets the blocks of the chunk in nVoxel.</summary>
     public Chunk Blocks { get; }
 
-    /// <summary>Gets the heights of the column of chunks, from which the cells exposed to the sky follow.</summary>
+    /// <summary>Gets the direct sky of the column of chunks.</summary>
     public SkyColumn Column { get; }
 
     /// <summary>Gets the coordinate along Y of the lowest layer of the chunk.</summary>
@@ -56,6 +55,20 @@ internal sealed unsafe class LightChunk : IDisposable
 
     /// <summary>Gets or sets what the light layers hold in the chunk; <see langword="null"/> when none does anything to light there.</summary>
     public LayerCells? Layers { [HotPath] get; set; }
+
+    /// <summary>Gets or sets whether a block of the chunk took light from the sky since it loaded.</summary>
+    public bool HasFilterBlock { get; set; }
+
+    /// <summary>
+    /// Gets or sets the direct sky that enters each column of blocks from a
+    /// chunk above that is not loaded, as a save knew it: its filters are not
+    /// known otherwise. <see langword="null"/> once that chunk loads, or when
+    /// nothing there filters.
+    /// </summary>
+    public byte[]? SkyAbove { get; set; }
+
+    /// <summary>Gets whether a cell of the chunk may take light from the sky.</summary>
+    public bool FiltersSky => HasFilterBlock || LayerCells.AnyFiltersSky(Layers);
 
     /// <summary>Gets or sets the squared distance to the nearest point of interest, which orders the work of a pass.</summary>
     public float Priority;
@@ -102,9 +115,15 @@ internal sealed unsafe class LightChunk : IDisposable
         return (ushort)(((packed & 0xF0) << 8) | (packed & 0x0F));
     }
 
-    /// <summary>Tells whether a cell is above the height of its column, where the sky channel is 15.</summary>
+    /// <summary>Gets the direct sky of a cell, from 0 to 15.</summary>
     [HotPath]
-    public bool IsExposed(int index) => Column.Heights[index & 1023] < BaseY + (index >> 10);
+    public int SkyOf(int index) => Column.LevelAt(index & 1023, BaseY + (index >> 10));
+
+    /// <summary>Gets the levels that a cell takes from the sky: the filters of its block and of its layers.</summary>
+    public int SkyFilterOf(int index, StateLight[] states) => LayerCells.AddFilter(Layers, index, states[Blocks.GetState(index)].Filter) >> 12;
+
+    /// <summary>Gives every block the same value, in a chunk that just loaded.</summary>
+    public void Fill(ushort value) => _uniform = value;
 
     /// <summary>Writes the value of a block, leaving uniform mode at the first block that differs.</summary>
     [HotPath]

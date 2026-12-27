@@ -22,9 +22,10 @@ message LightRecord {
   // properties, in any order. A state whose number is missing changed since.
   repeated fixed64 states = 3;
 
-  // The lowest layer of the chunk exposed to the sky, from 0 to 32, one byte
-  // for each of the 1,024 columns of blocks, X first.
-  bytes floors = 4;
+  // The lowest layer of the chunk exposed to the sky, in the light of an
+  // earlier rule: a record that has it lacks the field sky, and is left out.
+  reserved 4;
+  reserved "floors";
 
   // The light, by local index: one 16-bit word for the whole chunk, or one
   // value per block. A 16-bit word is little-endian and holds sky, red, green,
@@ -40,4 +41,9 @@ message LightRecord {
   // cells of the chunk; 0 without any. When the chunk gives another one, the
   // light is computed again.
   fixed64 layers = 7;
+
+  // The sky that fell straight down into the chunk from above, from 0 to 15, or
+  // 16 under an opaque block above the chunk, one byte for each of the 1,024
+  // columns of blocks, X first.
+  bytes sky = 8;
 }

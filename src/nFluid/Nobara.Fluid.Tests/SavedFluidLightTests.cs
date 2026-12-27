@@ -26,7 +26,7 @@ public sealed class SavedFluidLightTests
     {
         // The light is computed once, then taken back.
         (LightLevel[] saved, long computed) = Play(create: true, filter: 1);
-        Assert.Equal((13, 0), (saved[At(10, 39)].Sky, saved[At(10, 30)].Sky));
+        Assert.Equal((14, 5), (saved[At(10, 39)].Sky, saved[At(10, 30)].Sky));
         Assert.Equal(14, saved[At(40, 8)].Block);
         (LightLevel[] back, long restored) = Play(create: false, filter: 1);
         Assert.Equal(saved, back);
@@ -34,7 +34,7 @@ public sealed class SavedFluidLightTests
 
         // The same fluid filters more: its light is computed again, as in a new world.
         (LightLevel[] murkier, _) = Play(create: false, filter: 3);
-        Assert.Equal(11, murkier[At(10, 39)].Sky);
+        Assert.Equal(12, murkier[At(10, 39)].Sky);
         Assert.Equal(new SavedFluidLightTests().Play(create: true, filter: 3).Light, murkier);
     }
 

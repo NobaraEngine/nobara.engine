@@ -22,9 +22,8 @@ namespace Nobara.Lighting;
 /// its sources and of its neighbors' light minus one level and its filter",
 /// whatever the order of the rounds and of the cells: two contexts that apply
 /// the same changes hold the same light. Only integers are used. The sources
-/// are the emission of the cell and, for the sky component, 15 above the
-/// height of the column: its highest opaque block, or its highest cell where
-/// a light layer takes light from the sky.
+/// are the emission of the cell and, for the sky component, the direct sky of
+/// its column (see <see cref="SkyColumn"/>).
 /// </para>
 /// <para>
 /// A pass may stop when its budget of operations runs out and go on at the
@@ -451,13 +450,9 @@ internal sealed class Propagator
         scratch.PushAddition(index);
     }
 
-    /// <summary>Gets the light that a cell makes by itself: its emission, and the full sky when the cell is exposed.</summary>
+    /// <summary>Gets the light that a cell makes by itself: its emission, and the direct sky.</summary>
     [HotPath]
-    internal ushort SourceOf(LightChunk chunk, int index)
-    {
-        ushort emission = EmissionOf(chunk, index);
-        return chunk.IsExposed(index) ? (ushort)(emission | 0xF000) : emission;
-    }
+    internal ushort SourceOf(LightChunk chunk, int index) => (ushort)(EmissionOf(chunk, index) | (chunk.SkyOf(index) << 12));
 
     /// <summary>Gets the light that a cell emits: the brightest of its block and of its layers.</summary>
     [HotPath]

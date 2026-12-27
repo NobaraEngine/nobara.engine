@@ -31,65 +31,6 @@ internal sealed class GridLight
     public WorldTransform SampleTransform;
 }
 
-/// <summary>
-/// The heights of one column of chunks of a grid, as nLighting last read them
-/// from nVoxel, or raised to the highest cell where a light layer takes light
-/// from the sky: a cell above the height of its column is exposed to the sky.
-/// </summary>
-/// <remarks>Written on the loop thread between rounds; read by the propagation jobs.</remarks>
-internal sealed class SkyColumn
-{
-    /// <summary>The height of a column whose height is unknown: every cell is exposed.</summary>
-    public const int Unknown = int.MinValue;
-
-    public SkyColumn() => Array.Fill(Heights, Unknown);
-
-    /// <summary>The height of each column of blocks, by <c>x + 32 z</c>: the highest of its opaque blocks and of <see cref="Covers"/>.</summary>
-    public int[] Heights { get; } = new int[32 * 32];
-
-    /// <summary>The highest cell of each column of blocks where a light layer takes light from the sky, in the chunks that have light; <see langword="null"/> when none ever did.</summary>
-    public int[]? Covers { get; private set; }
-
-    /// <summary>The chunks of the column that have light.</summary>
-    public List<LightChunk> Chunks { get; } = [];
-
-    /// <summary>Raises a height of nVoxel to the highest cell that a light layer covers.</summary>
-    public int Cover(int at, int height) => Covers is null ? height : Math.Max(height, Covers[at]);
-
-    /// <summary>Finds again the highest cell that a light layer covers in a column of blocks.</summary>
-    public void FindCover(int at)
-    {
-        int cover = Unknown;
-        foreach (LightChunk chunk in Chunks)
-        {
-            if (chunk.BaseY + 31 > cover && LayerCells.AnyCoversSky(chunk.Layers) && LayerCells.GetTop(chunk.Layers, at) is >= 0 and int top) cover = Math.Max(cover, chunk.BaseY + top);
-        }
-
-        if (Covers is null && cover == Unknown) return;
-        GetCovers()[at] = cover;
-    }
-
-    /// <summary>Raises the covers to those of a chunk that is about to join the column.</summary>
-    public void AddCovers(LayerCells? cells, int baseY)
-    {
-        if (!LayerCells.AnyCoversSky(cells)) return;
-        int[] covers = GetCovers();
-        for (int at = 0; at < covers.Length; at++)
-        {
-            int top = LayerCells.GetTop(cells, at);
-            if (top >= 0) covers[at] = Math.Max(covers[at], baseY + top);
-        }
-    }
-
-    private int[] GetCovers()
-    {
-        if (Covers is not null) return Covers;
-        Covers = new int[32 * 32];
-        Array.Fill(Covers, Unknown);
-        return Covers;
-    }
-}
-
 /// <summary>The light of one context: storage by grid and chunk, the tick system, the events of nVoxel, and the queries.</summary>
 internal sealed class Lighting : ILighting, ITickSystem, IDisposable
 {
@@ -554,6 +495,7 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         }
 
         bool touched = false;
+        StateLight[] states = _sources.States;
         foreach (VoxelBlockChange change in notification.Changes)
         {
             if (change.OldState == change.NewState && !change.DataChanged) continue;
@@ -561,10 +503,11 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
             Seed(chunk, change.LocalIndex, _sources.FacesDiffer(change.OldState, change.NewState));
             Touch(change.LocalIndex);
             touched = true;
+            if (change.NewState < (uint)states.Length && states[change.NewState].Filter >> 12 != 0) chunk.HasFilterBlock = true;
         }
 
-        // A block that becomes or stops being opaque may move the height of its column, which moves the sky of the cells between.
-        if (touched) MoveHeights(chunk, findCovers: false);
+        // A block that becomes or stops being opaque, or that filters, may move the direct sky of the cells under it.
+        if (touched) MoveSky(chunk);
     }
 
     /// <summary>Follows the cells of a layer that may have changed in a chunk.</summary>
@@ -602,7 +545,7 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
     {
         LayerCells? held = chunk.Layers;
         while (held is not null && held.Layer != layer) held = held.Next;
-        bool isCovered = false;
+        bool isTouched = false;
         for (int word = 0; word < LightChunk.Volume / 64; word++)
         {
             ulong bits = cells.IsEmpty ? ulong.MaxValue : cells[word];
@@ -620,13 +563,13 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
                 ushort filtered = layer.Filters[previous];
                 if (filter == filtered && layer.Emissions[kind] == layer.Emissions[previous]) continue;
                 Seed(chunk, index, whole: false);
-                if ((filter >> 12 != 0) == (filtered >> 12 != 0)) continue;
+                if (filter >> 12 == filtered >> 12) continue;
                 Touch(index);
-                isCovered = true;
+                isTouched = true;
             }
         }
 
-        if (isCovered) MoveHeights(chunk, findCovers: true);
+        if (isTouched) MoveSky(chunk);
         if (held is { Count: 0 }) RemoveCells(chunk, held);
     }
 
@@ -653,28 +596,31 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         cells.Layer.Return(cells);
     }
 
-    // Notes that the height of the column of a cell may have moved.
+    // Notes that the direct sky of the column of a cell may have moved.
     private void Touch(int index)
     {
         int column = index & 1023;
         _touched[column >> 6] |= 1UL << (column & 63);
     }
 
-    // Reads again the heights of the columns of a chunk that were touched.
-    private void MoveHeights(LightChunk chunk, bool findCovers)
+    // Finds again the direct sky of the columns of a chunk that were touched.
+    private void MoveSky(LightChunk chunk)
     {
+        SkyColumn column = chunk.Column;
+        bool filters = UsesSteps(column);
         for (int word = 0; word < _touched.Length; word++)
         {
             ulong bits = _touched[word];
             _touched[word] = 0;
             while (bits != 0)
             {
-                int column = (word << 6) + BitOperations.TrailingZeroCount(bits);
+                int at = (word << 6) + BitOperations.TrailingZeroCount(bits);
                 bits &= bits - 1;
-                int x = (chunk.Coordinate.X * VoxelCoordinates.ChunkSize) + (column & 31);
-                int z = (chunk.Coordinate.Z * VoxelCoordinates.ChunkSize) + (column >> 5);
-                if (findCovers) chunk.Column.FindCover(column);
-                ChangeHeight(chunk.Column, column, chunk.Column.Cover(column, ReadHeight(chunk.Grid, x, z)));
+                int x = (chunk.Coordinate.X * VoxelCoordinates.ChunkSize) + (at & 31);
+                int z = (chunk.Coordinate.Z * VoxelCoordinates.ChunkSize) + (at >> 5);
+                int height = ReadHeight(chunk.Grid, x, z);
+                if (filters) ChangeSteps(column, at, height, loading: null);
+                else ChangeHeight(column, at, height, loading: null);
             }
         }
     }
@@ -698,8 +644,15 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         }
     }
 
-    // The height of a column moved: the cells between the two heights change exposure, in every chunk of the column that has light.
-    private void ChangeHeight(SkyColumn column, int at, int height)
+    // Whether the column keeps a height per level. It does from its first filter on.
+    private static bool UsesSteps(SkyColumn column)
+    {
+        if (!column.HasSteps && column.AnyFilter()) column.AddSteps();
+        return column.HasSteps;
+    }
+
+    // The height of a column without a filter moved: the cells between the two heights change exposure, in every chunk that has light but the one that loads.
+    private void ChangeHeight(SkyColumn column, int at, int height, LightChunk? loading)
     {
         int previous = column.Heights[at];
         if (previous == height) return;
@@ -710,29 +663,55 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         int z = at >> 5;
         foreach (LightChunk chunk in column.Chunks)
         {
+            if (chunk == loading) continue;
             long from = Math.Max(low, chunk.BaseY);
             long to = Math.Min(high, chunk.BaseY + 31L);
             for (long y = from; y <= to; y++) Seed(chunk, x + (32 * (z + (32 * (int)(y - chunk.BaseY)))), whole: false);
         }
     }
 
-    private int ReadHeight(Grid grid, int x, int z) => _heights.TryGetHeight(grid, x, z, out int height) ? height : SkyColumn.Unknown;
-
-    // The heights of a column of chunks: at once from the map that nVoxel keeps, or block by block in a grid with bounds.
-    private void ReadHeights(Grid grid, ChunkCoordinate chunk, SkyColumn column, int[] heights)
+    // The direct sky of a column with a filter may have moved: the cells whose level differs start again, in every chunk that has light but the one that loads.
+    private void ChangeSteps(SkyColumn column, int at, int opaque, LightChunk? loading)
     {
-        if (!_heights.CopyColumn(grid, chunk.X, chunk.Z, heights))
+        Span<int> before = stackalloc int[SkyColumn.Full];
+        Span<int> after = stackalloc int[SkyColumn.Full];
+        column.CopyTo(at, before);
+        column.Find(at, opaque, _sources.States, after);
+        column.Set(at, opaque, after);
+        long low = long.MaxValue;
+        long high = long.MinValue;
+        for (int level = 0; level < SkyColumn.Full; level++)
         {
-            int baseX = chunk.X * VoxelCoordinates.ChunkSize;
-            int baseZ = chunk.Z * VoxelCoordinates.ChunkSize;
-            for (int at = 0; at < heights.Length; at++) heights[at] = ReadHeight(grid, baseX + (at & 31), baseZ + (at >> 5));
+            if (before[level] == after[level]) continue;
+            low = Math.Min(low, Math.Min(before[level], after[level]) + 1L);
+            high = Math.Max(high, Math.Max(before[level], after[level]));
         }
 
-        if (column.Covers is null) return;
-        for (int at = 0; at < heights.Length; at++) heights[at] = column.Cover(at, heights[at]);
+        if (low > high) return;
+        foreach (LightChunk chunk in column.Chunks)
+        {
+            if (chunk == loading) continue;
+            long from = Math.Max(low, chunk.BaseY);
+            long to = Math.Min(high, chunk.BaseY + 31L);
+            for (long y = from; y <= to; y++)
+            {
+                if (SkyColumn.LevelAt(before, (int)y) != SkyColumn.LevelAt(after, (int)y)) Seed(chunk, at + (1024 * (int)(y - chunk.BaseY)), whole: false);
+            }
+        }
     }
 
-    // The height of a column of blocks of a grid, from the columns of nLighting, or from nVoxel for a column without light.
+    private int ReadHeight(Grid grid, int x, int z) => _heights.TryGetHeight(grid, x, z, out int height) ? height : SkyColumn.Unknown;
+
+    // The highest opaque blocks of a column of chunks: at once from the map that nVoxel keeps, or block by block in a grid with bounds.
+    private void ReadHeights(Grid grid, ChunkCoordinate chunk, int[] heights)
+    {
+        if (_heights.CopyColumn(grid, chunk.X, chunk.Z, heights)) return;
+        int baseX = chunk.X * VoxelCoordinates.ChunkSize;
+        int baseZ = chunk.Z * VoxelCoordinates.ChunkSize;
+        for (int at = 0; at < heights.Length; at++) heights[at] = ReadHeight(grid, baseX + (at & 31), baseZ + (at >> 5));
+    }
+
+    // The highest cell of a column of blocks of a grid that is not in full direct sky, from the columns of nLighting, or from nVoxel for a column without light.
     private int HeightAt(Grid grid, GridLight light, int x, int z) =>
         light.Columns.TryGetValue((x >> 5, z >> 5), out SkyColumn? column) ? column.Heights[(x & 31) + ((z & 31) * 32)] : ReadHeight(grid, x, z);
 
@@ -769,36 +748,30 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
             layers = cells;
         }
 
-        // The heights of the column, which this chunk may raise for the chunks below it.
         if (!light.Columns.TryGetValue((coordinate.X, coordinate.Z), out SkyColumn? column))
         {
             column = new SkyColumn();
-            column.AddCovers(layers, baseY);
-            ReadHeights(grid, coordinate, column, column.Heights);
+            ReadHeights(grid, coordinate, column.Heights);
             light.Columns.Add((coordinate.X, coordinate.Z), column);
         }
-        else
-        {
-            column.AddCovers(layers, baseY);
-            ReadHeights(grid, coordinate, column, _columnHeights);
-            for (int at = column.Heights.AsSpan().CommonPrefixLength(_columnHeights); at < 1024; at++) ChangeHeight(column, at, _columnHeights[at]);
-        }
 
-        bool anyExposed = false;
-        bool allExposed = true;
-        foreach (int height in column.Heights)
-        {
-            if (height < baseY + 31) anyExposed = true;
-            if (height >= baseY) allExposed = false;
-        }
+        var chunk = new LightChunk(grid, coordinate, blocks, _sources.IsColored, column) { Layers = layers, HasFilterBlock = _sources.AnyFiltersSky(blocks.Palette) };
+        column.Add(chunk);
 
         // The light of a save was computed for what the layers held then.
         SavedLight? saved = TakeSaved(grid, coordinate);
         if (saved is not null && saved.Layers != LayerCells.GetDigest(layers)) saved = null;
-        var chunk = new LightChunk(grid, coordinate, blocks, _sources.IsColored, column, allExposed ? LightChunk.DefaultValue : (ushort)0) { Layers = layers };
+        if (saved is not null && !light.Chunks.ContainsKey(Offset(coordinate, (int)BlockFace.Up))) chunk.SkyAbove = saved.GetFilteredSky();
+
+        // What a save told of this chunk to the one below gives way to its blocks.
+        bool replaces = light.Chunks.TryGetValue(Offset(coordinate, (int)BlockFace.Down), out LightChunk? below) && below.SkyAbove is not null;
+        if (replaces) below!.SkyAbove = null;
+        MoveColumn(grid, column, chunk, replaces);
+        int sky = GetUniformSky(column, baseY);
+        if (sky >= 0) chunk.Fill((ushort)(sky << 12));
+
         if (saved is not null) chunk.Restore(saved.Values.Span, saved.Faces);
         light.Chunks.Add(coordinate, chunk);
-        column.Chunks.Add(chunk);
         _chunkCount++;
         for (int face = 0; face < 6; face++)
         {
@@ -810,11 +783,11 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         if (saved is not null)
         {
             RestoredChunks++;
-            FollowHeights(chunk, saved);
+            FollowSky(chunk, saved);
         }
         else
         {
-            Light(grid, light, chunk, anyExposed, allExposed);
+            Light(grid, light, chunk, sky);
         }
 
         for (int face = 0; face < 6; face++)
@@ -832,19 +805,46 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         }
     }
 
-    // The light of a chunk that no save gave: its sky and its sources, which then spread.
-    private void Light(Grid grid, GridLight light, LightChunk chunk, bool anyExposed, bool allExposed)
+    // Moves the direct sky of a column to its heights in nVoxel, and to the filters of a chunk that loads, for the chunks below it.
+    private void MoveColumn(Grid grid, SkyColumn column, LightChunk loading, bool replaces)
     {
-        int baseY = chunk.BaseY;
+        ReadHeights(grid, loading.Coordinate, _columnHeights);
+        if (!UsesSteps(column))
+        {
+            for (int at = column.Heights.AsSpan().CommonPrefixLength(_columnHeights); at < 1024; at++) ChangeHeight(column, at, _columnHeights[at], loading);
+            return;
+        }
+
+        bool filters = replaces || loading.FiltersSky || loading.SkyAbove is not null;
+        for (int at = 0; at < 1024; at++)
+        {
+            if (filters || column.Opaque[at] != _columnHeights[at]) ChangeSteps(column, at, _columnHeights[at], loading);
+        }
+    }
+
+    // The level of the direct sky when it is the same in every cell of a chunk, or -1.
+    private static int GetUniformSky(SkyColumn column, int baseY)
+    {
+        int sky = column.LevelAt(0, baseY);
+        for (int at = 0; at < 1024; at++)
+        {
+            // It never grows on its way down: the two ends of a column tell.
+            if (column.LevelAt(at, baseY) != sky || column.LevelAt(at, baseY + 31) != sky) return -1;
+        }
+
+        return sky;
+    }
+
+    // The light of a chunk that no save gave: its sky and its sources, which then spread.
+    private void Light(Grid grid, GridLight light, LightChunk chunk, int sky)
+    {
         SkyColumn column = chunk.Column;
         Chunk blocks = chunk.Blocks;
-
-        // The sky above the height of each column.
-        if (anyExposed && !allExposed)
+        if (sky < 0)
         {
             for (int at = 0; at < 1024; at++)
             {
-                for (int y = Floor(column.Heights[at], baseY); y < 32; y++) chunk.Set(at + (1024 * y), LightChunk.DefaultValue);
+                for (int y = 31; y >= 0 && column.LevelAt(at, chunk.BaseY + y) is > 0 and int level; y--) chunk.Set(at + (1024 * y), (ushort)(level << 12));
             }
         }
 
@@ -864,8 +864,8 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
             }
         }
 
-        // The sky enters the cells below the height of their column from the exposed cells beside them.
-        if (anyExposed) MarkSkyEdges(grid, light, chunk, ref work);
+        // The sky enters the cells that it does not reach straight down from the brighter cells beside them.
+        if (sky != 0) MarkSkyEdges(grid, light, chunk, ref work);
     }
 
     // Marks the cells on a face of a chunk whose light makes the chunk across it brighter.
@@ -893,15 +893,16 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         }
     }
 
-    // The blocks of a chunk are the ones its saved light was computed for, but the chunks above it may have changed since: the cells whose exposure to the sky differs are computed again.
-    private void FollowHeights(LightChunk chunk, SavedLight saved)
+    // The blocks and the layers of a chunk are the ones its saved light was computed for, but the chunks above it may have changed since: where another direct sky enters it from above, it is computed again.
+    private void FollowSky(LightChunk chunk, SavedLight saved)
     {
-        ReadOnlySpan<byte> floors = saved.Floors.Span;
-        for (int at = 0; at < floors.Length; at++)
+        ReadOnlySpan<byte> entered = saved.Sky.Span;
+        for (int at = 0; at < entered.Length; at++)
         {
-            int now = Floor(chunk.Column.Heights[at], chunk.BaseY);
-            int then = floors[at];
-            for (int y = Math.Min(now, then); y < Math.Max(now, then); y++) Seed(chunk, at + (1024 * y), whole: false);
+            if (chunk.Column.LevelAt(at, chunk.BaseY + 32) == (entered[at] == SavedLight.Closed ? 0 : entered[at])) continue;
+
+            // Down to the first cell that neither the sky of the save nor the one of now reaches.
+            for (int index = at + (1024 * 31); index >= 0 && (chunk.Get(index) >> 12 != 0 || chunk.SkyOf(index) != 0); index -= 1024) Seed(chunk, index, whole: false);
         }
 
         if (chunk.Grid.IsTerrain) _terrainRestored = true;
@@ -929,8 +930,8 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
 
         // What waits on a face concerns the light of its neighbors, which a chunk that loads compares with its own.
         if (chunk!.Work is { } work && (work.HasPending || work.Seeds.Count > 0 || work.RemovalQueue.Count > 0)) return null;
-        byte[] floors = new byte[1024];
-        for (int at = 0; at < floors.Length; at++) floors[at] = (byte)Floor(chunk.Column.Heights[at], chunk.BaseY);
+        byte[] sky = new byte[1024];
+        for (int at = 0; at < sky.Length; at++) sky[at] = chunk.Column.Opaque[at] >= chunk.BaseY + 32 ? SavedLight.Closed : (byte)chunk.Column.LevelAt(at, chunk.BaseY + 32);
         int faces = chunk.UnconfirmedFaces;
         for (int face = 0; face < 6; face++)
         {
@@ -943,7 +944,7 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         {
             ChunkVersion = blocks.Version,
             Colored = _sources.IsColored,
-            Floors = UnsafeByteOperations.UnsafeWrap(floors),
+            Sky = UnsafeByteOperations.UnsafeWrap(sky),
             Light = ByteString.CopyFrom(chunk.AsBytes()),
             Faces = (uint)faces,
             Layers = LayerCells.GetDigest(chunk.Layers),
@@ -959,14 +960,11 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         int length = record.Light.Length;
         bool fits = record.ChunkVersion == content.Version
             && record.Colored == _sources.IsColored
-            && record.Floors.Length == 1024
+            && record.Sky.Length == 1024
             && record.Faces <= 0x3F
             && (length == sizeof(ushort) || length == (record.Colored ? LightChunk.Volume * sizeof(ushort) : LightChunk.Volume));
         if (!fits) return null;
-        foreach (byte floor in record.Floors.Span)
-        {
-            if (floor > 32) return null;
-        }
+        if (record.Sky.Span.ContainsAnyExceptInRange((byte)0, SavedLight.Closed)) return null;
 
         var known = new HashSet<ulong>(record.States);
         var seen = new HashSet<uint>();
@@ -978,7 +976,7 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
             if (seen.Add(state) && !known.Contains(_sources.GetKey(state))) return null;
         }
 
-        return new SavedLight(record.Floors.Memory, record.Light.Memory, (int)record.Faces, record.Layers);
+        return new SavedLight(record.Sky.Memory, record.Light.Memory, (int)record.Faces, record.Layers);
     }
 
     /// <summary>Takes the saved light of the chunk that nVoxel is about to announce.</summary>
@@ -995,7 +993,7 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         return saved;
     }
 
-    // Marks the exposed cells of a new chunk that touch a cell below the height of its column: the lowest exposed cell of each column, and the cells beside a higher column.
+    // Marks the cells of a new chunk whose direct sky lights a cell beside them: the lowest one of each column, and those beside a darker column.
     private void MarkSkyEdges(Grid grid, GridLight light, LightChunk chunk, ref WorkState? work)
     {
         int[] heights = chunk.Column.Heights;
@@ -1004,12 +1002,13 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         int baseZ = chunk.Coordinate.Z * VoxelCoordinates.ChunkSize;
         for (int at = 0; at < 1024; at++)
         {
+            if (chunk.Column.HasSteps) MarkSkySteps(light, chunk, at, ref work);
             int floor = Floor(heights[at], baseY);
             if (floor == 32) continue;
             int x = at & 31;
             int z = at >> 5;
 
-            // Below: the opaque block, or the cell of a layer, that gives the height of the column, in this chunk or just under it.
+            // Below: the opaque block, or the cell that filters, that gives the height of the column, in this chunk or just under it.
             if (floor > 0 || (long)heights[at] == baseY - 1L) (work ??= _propagator.Work(chunk)).MarkPending(at + (1024 * floor));
 
             for (int side = 0; side < 4; side++)
@@ -1023,7 +1022,34 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         }
     }
 
-    // The lowest layer of a chunk exposed to the sky in a column, from 0 (every layer) to 32 (none).
+    // The same in the cells of a column whose direct sky is neither full nor absent.
+    private void MarkSkySteps(GridLight light, LightChunk chunk, int at, ref WorkState? work)
+    {
+        SkyColumn column = chunk.Column;
+        int x = at & 31;
+        int z = at >> 5;
+        for (int y = Math.Min(column.Heights[at], chunk.BaseY + 31); y >= chunk.BaseY; y--)
+        {
+            int level = column.LevelAt(at, y);
+            if (level <= 1) return;
+            bool lights = y - 1L == column.Opaque[at]
+                || SkyBeside(light, chunk, x + 1, y, z) < level - 1
+                || SkyBeside(light, chunk, x - 1, y, z) < level - 1
+                || SkyBeside(light, chunk, x, y, z + 1) < level - 1
+                || SkyBeside(light, chunk, x, y, z - 1) < level - 1;
+            if (lights) (work ??= _propagator.Work(chunk)).MarkPending(at + (1024 * (y - chunk.BaseY)));
+        }
+    }
+
+    // The direct sky of a cell of a chunk, or of the column of chunks beside it: full in one that has no light, where nothing can be lit.
+    private static int SkyBeside(GridLight light, LightChunk chunk, int x, int y, int z)
+    {
+        SkyColumn? column = chunk.Column;
+        if (((x | z) & ~31) != 0 && !light.Columns.TryGetValue((chunk.Coordinate.X + (x >> 5), chunk.Coordinate.Z + (z >> 5)), out column)) return SkyColumn.Full;
+        return column.LevelAt((x & 31) + ((z & 31) * 32), y);
+    }
+
+    // The lowest layer of a chunk in full direct sky in a column, from 0 (every layer) to 32 (none).
     private static int Floor(int height, int baseY) => (int)Math.Clamp((long)height - baseY + 1, 0, 32);
 
     private void Unload(Grid grid, ChunkCoordinate coordinate)
@@ -1078,15 +1104,11 @@ internal sealed class Lighting : ILighting, ITickSystem, IDisposable
         chunk.Dispose();
         _chunkCount--;
 
-        // The columns that its layers covered may open to the sky in the chunks below.
-        if (column.Chunks.Count > 0 && column.Covers is { } covers && LayerCells.AnyCoversSky(chunk.Layers))
+        // What it filtered may brighten the chunks below.
+        if (column.Chunks.Count > 0 && (chunk.FiltersSky || chunk.SkyAbove is not null))
         {
-            for (int at = 0; at < 1024; at++)
-            {
-                if (covers[at] >> 5 == coordinate.Y) Touch(at);
-            }
-
-            MoveHeights(chunk, findCovers: true);
+            Array.Fill(_touched, ulong.MaxValue);
+            MoveSky(chunk);
         }
 
         LayerCells.Return(chunk.Layers);

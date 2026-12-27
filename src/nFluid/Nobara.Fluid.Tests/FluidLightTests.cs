@@ -67,7 +67,7 @@ public sealed class FluidLightTests
         world.Settle();
         world.Harness.Tick();
         Assert.Equal(15, Sky(world, 14, 0, 14));
-        Assert.Equal([13, 11, 9, 7, 5, 3], Enumerable.Range(1, 6).Select(depth => Sky(world, 14, -depth, 14)));
+        Assert.Equal([14, 13, 12, 11, 10, 9], Enumerable.Range(1, 6).Select(depth => Sky(world, 14, -depth, 14)));
         Assert.Equal(15, Sky(world, 3, 0, 14));
 
         // Water has no part in the heights of nVoxel.
