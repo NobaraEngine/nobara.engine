@@ -37,6 +37,7 @@ public sealed class FluidModule : IModule
     private IDisposable? _inspection;
     private IDisposable? _replication;
     private IDisposable? _light;
+    private IDisposable? _medium;
     private IDisposable? _debug;
 
     /// <summary>Gets what asks the server about its simulation; <see langword="null"/> without nNetwork.</summary>
@@ -47,6 +48,9 @@ public sealed class FluidModule : IModule
 
     /// <summary>Gets what gives the fluids to the light; <see langword="null"/> without nLighting, or when no fluid emits or filters light.</summary>
     internal IDisposable? Light => _light;
+
+    /// <summary>Gets what describes the fluids to nPhysics; <see langword="null"/> without nPhysics.</summary>
+    internal IDisposable? Medium => _medium;
 
     /// <inheritdoc/>
     public void Register(ModuleContext context)
@@ -76,6 +80,7 @@ public sealed class FluidModule : IModule
         if (context.IsModuleActive(FluidInspection.NetworkModuleId)) _inspection = Inspect(context, _simulation);
         if (context.IsModuleActive(FluidReplication.ModuleId)) _replication = Replicate(context, _layer, _fluids);
         if (context.IsModuleActive(FluidLight.ModuleId)) _light = AddLight(context, _layer, _fluids);
+        if (context.IsModuleActive(FluidMedium.ModuleId)) _medium = AddMedium(context, _layer, _fluids);
         if (context.IsModuleActive(FluidDebugWindow.DebugModuleId)) _debug = AddDebugWindow(context, _inspection, _fluids, context.IsModuleActive(FluidDebugWindow.RendererModuleId));
         context.Logger.Info($"The fluid registry holds {_fluids.Fluids.Count} fluids.");
     }
@@ -92,6 +97,7 @@ public sealed class FluidModule : IModule
     public void Release(ModuleContext context)
     {
         _debug?.Dispose();
+        _medium?.Dispose();
         _light?.Dispose();
         _replication?.Dispose();
         _inspection?.Dispose();
@@ -116,6 +122,12 @@ public sealed class FluidModule : IModule
             _light = null;
         }
 
+        if (dependency.Id == FluidMedium.ModuleId)
+        {
+            _medium?.Dispose();
+            _medium = null;
+        }
+
         if (dependency.Id is FluidReplication.ModuleId or FluidInspection.NetworkModuleId)
         {
             _replication?.Dispose();
@@ -135,6 +147,8 @@ public sealed class FluidModule : IModule
     private static IDisposable Replicate(ModuleContext context, FluidLayer layer, FluidRegistry fluids) => FluidReplication.Create(context, layer, fluids);
 
     private static IDisposable? AddLight(ModuleContext context, FluidLayer layer, FluidRegistry fluids) => FluidLight.Create(context, layer, fluids);
+
+    private static IDisposable AddMedium(ModuleContext context, FluidLayer layer, FluidRegistry fluids) => FluidMedium.Add(context, layer, fluids);
 
     private static IDisposable? AddDebugWindow(ModuleContext context, IDisposable? inspection, FluidRegistry fluids, bool hasRenderer) =>
         FluidDebugWindow.Add(context, inspection as FluidInspection, fluids, hasRenderer);

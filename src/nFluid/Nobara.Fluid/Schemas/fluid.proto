@@ -33,6 +33,10 @@ message Fluid {
   // For the mode Levels, whether a cell between two sources becomes a source;
   // true when absent.
   optional bool forms_sources = 6;
+
+  // How fast the fluid takes what moves in it to its own velocity, per second,
+  // for a body as dense as the fluid; 2 when absent.
+  optional float drag = 7 [(nobara.min) = 0];
 }
 
 enum FluidMode {
