@@ -92,6 +92,8 @@ internal sealed class ChunkGenerator : IChunkContentProvider
 
     public ChunkProviderHandle Handle { get; set; } = null!;
 
+    public IChunkLoading Loading { get; set; } = null!;
+
     /// <summary>Gets or sets what is told, on the loop thread, the structures of a chunk that enters the world.</summary>
     public Action<DimensionId, DeliveredStructures>? StructuresDelivered { get; set; }
 
@@ -343,6 +345,9 @@ internal sealed class ChunkGenerator : IChunkContentProvider
             // nVoxel asks the providers before this one again: it takes the chunk a few ticks later.
             if (_tick - demand.ReadySince < Patience) return true;
             if (waits) return MakeReady(demand);
+
+            // They may take longer, such as a save that is read on a busy machine. Forgotten now, the chunk would be asked for again, and again as late.
+            if (Loading.GetStatus(demand.Dimension.Grid, demand.Coordinate).State == ChunkLoadState.Loading) return true;
         }
 
         if (!waits)

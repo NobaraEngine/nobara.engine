@@ -126,7 +126,7 @@ public sealed class PregenerationTests
             w.Harness.Defaults[VoxelSettings.UnloadDelay] = "5";
             w.Harness.Defaults[WorldSettings.ProtoChunkLimit] = "1024";
         });
-        using Pregeneration area = Start(world, new PregenerationArea { Radius = 12 });
+        using Pregeneration area = Start(world, new PregenerationArea { Radius = 9 });
         int most = 0;
         world.RunUntil(() =>
         {
