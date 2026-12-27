@@ -42,6 +42,7 @@ public sealed class SaveModule : IModule
     private WorldSaves? _saves;
     private EntityRecords? _entities;
     private SavedGrids? _grids;
+    private ThreadLocal<ChunkRecords>? _chunkRecords;
 
     /// <summary>Gets the writing and reading of entity records, for the tests.</summary>
     internal EntityRecords Entities => _entities ?? throw new InvalidOperationException("nSave has not initialized.");
@@ -84,6 +85,7 @@ public sealed class SaveModule : IModule
         IBlockRegistry blocks = context.Resolve<IBlockRegistry>();
         IOriginalStates originals = context.Resolve<IOriginalStates>();
         ISavedPlayers? linked = context.IsModuleActive(NetworkEntitiesModuleId) ? LinkedSavedPlayers.Create(context) : null;
+        _chunkRecords = new ThreadLocal<ChunkRecords>(() => new ChunkRecords(serialization, blocks, originals));
         var services = new CaptureServices(
             context,
             worlds,
@@ -98,7 +100,7 @@ public sealed class SaveModule : IModule
             ticks,
             context.IsModuleActive(NetworkModuleId) ? NetworkSavedPlayers.Create(context, linked) : null,
             new ContextModules(context),
-            new CaptureTools(_entities, new ThreadLocal<ChunkRecords>(() => new ChunkRecords(serialization, blocks, originals)), _records!, new ChunkContributions(_participants.Contributors), blocks, originals));
+            new CaptureTools(_entities, _chunkRecords, _records!, new ChunkContributions(_participants.Contributors), blocks, originals));
 
         // The game that hosts an integrated server asks for the last point itself.
         bool saveOnStop = context.Settings.GetBool(SaveSettings.SaveOnStop) && !context.Resolve<IIntegratedServer>().IsIntegratedServer;
@@ -119,6 +121,10 @@ public sealed class SaveModule : IModule
 
     /// <inheritdoc/>
     public void Stop(ModuleContext context) => _saves?.Stop();
+
+    /// <inheritdoc/>
+    /// <remarks>Drops what each thread keeps to write chunks. It leads back to the context, which a thread that outlives it, such as a worker, would hold in memory.</remarks>
+    public void Release(ModuleContext context) => _chunkRecords?.Dispose();
 }
 
 /// <summary>The names of the configuration keys of nSave.</summary>
