@@ -386,6 +386,70 @@ public sealed class MediumTests
     }
 
     [Fact]
+    public void ABodyFloatsOnTheVolumesItIsGivenAndNotOnItsShape()
+    {
+        using var scene = new BepuScene();
+        Fill(scene, new Basin(Surface));
+
+        // Two floats of half a cubic block each under a crate of eight.
+        BodyHandle raft = scene.Add(WorldPosition.FromBlocks(16, 17, 16), scene.Physics.CreateBox(new Vector3(2)), mass: 500);
+        var half = new Vector3(0.25f, 0.5f, 1);
+        scene.Physics.SetDisplacement(raft, [new DisplacedVolume(new Vector3(-0.75f, -0.5f, 0), half, 0.5f), new DisplacedVolume(new Vector3(0.75f, -0.5f, 0), half, 0.5f)]);
+
+        scene.Tick(450);
+
+        // Half of the floats, one block high, is in the water: their middle, 0.5 under the one of the crate, is at the surface.
+        Assert.Equal(Surface + 0.5, scene.Height(raft), 0.05);
+        Assert.True(scene.State(raft).IsAsleep);
+    }
+
+    [Fact]
+    public void ABodyWhoseVolumeIsOffItsCenterLeansUntilItIsBalancedAndSleepsOnlyThen()
+    {
+        using var scene = new BepuScene();
+        Fill(scene, new Basin(Surface));
+        BodyHandle raft = scene.Add(WorldPosition.FromBlocks(16, 16, 16), scene.Physics.CreateBox(new Vector3(8, 1, 8)), mass: 32_000);
+        DisplacedVolume[] volumes = [.. from x in Enumerable.Range(0, 8) from z in Enumerable.Range(0, 8) select new DisplacedVolume(new Vector3(x - 3.4f, 0, z - 3.5f), new Vector3(0.5f), 1)];
+        scene.Physics.SetDisplacement(raft, volumes);
+
+        scene.Tick(600);
+
+        // Pushed 0.1 off its center: so little that the raft is slow enough to sleep long before it is there. 32 tons × 0.1 over the second moment, 8⁴ / 12.
+        Vector3 up = Vector3.Transform(Vector3.UnitY, scene.State(raft).Transform.Rotation);
+        Assert.Equal(-32 * 0.1f / (4096f / 12), up.X, 0.1f * 32 * 0.1f / (4096f / 12));
+        Assert.True(scene.State(raft).IsAsleep);
+    }
+
+    [Fact]
+    public void ANewDisplacementWakesASleepingBodyAndNoneLetsItFall()
+    {
+        using var scene = new BepuScene();
+        Fill(scene, new Basin(Surface));
+        BodyHandle crate = Floating(scene);
+        scene.Ground();
+
+        scene.Physics.SetDisplacement(crate, []);
+        scene.Tick(10);
+        Assert.False(scene.State(crate).IsAsleep);
+        scene.Tick(120);
+
+        Assert.Equal(1.25, scene.Height(crate), 0.02);
+    }
+
+    [Fact]
+    public void ADisplacementThatIsNotOneIsRefused()
+    {
+        using var scene = new BepuScene();
+        BodyHandle crate = scene.Add(WorldPosition.FromBlocks(16, 17, 16), scene.Physics.CreateBox(Vector3.One), mass: 500);
+
+        Assert.Throws<ArgumentException>(() => scene.Physics.SetDisplacement(crate, [new DisplacedVolume(Vector3.Zero, Vector3.One, -1)]));
+        Assert.Throws<ArgumentException>(() => scene.Physics.SetDisplacement(crate, [new DisplacedVolume(Vector3.Zero, new Vector3(1, 0, 1), 1)]));
+        Assert.Throws<ArgumentException>(() => scene.Physics.SetDisplacement(crate, [new DisplacedVolume(new Vector3(float.NaN), Vector3.One, 1)]));
+        scene.Physics.RemoveBody(crate);
+        Assert.Throws<ArgumentException>(() => scene.Physics.SetDisplacement(crate, []));
+    }
+
+    [Fact]
     public void ACharacterInACurrentDriftsAndSteersTowardWhereItWantsToGo()
     {
         using var scene = new CharacterScene(new ChunkArea(1, 1));

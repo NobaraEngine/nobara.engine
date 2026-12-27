@@ -490,6 +490,18 @@ public interface IPhysicsSystem
     /// <returns>The registration; dispose it to remove the provider.</returns>
     MediumProviderHandle AddMediumProvider(ModuleContext module, IMediumProvider provider);
 
+    /// <summary>
+    /// Gives a body what it displaces in a medium, instead of the volume of
+    /// its shape. The body of a grid displaces nothing until it is given: the
+    /// module that moves the grid knows which of its blocks are solid. The
+    /// next step uses it; the volumes are copied.
+    /// </summary>
+    /// <param name="body">The body.</param>
+    /// <param name="volumes">The volumes; none for a body on which a medium does nothing.</param>
+    /// <exception cref="ArgumentException">The body is not alive, or a volume is negative, not finite, or in a box of no size.</exception>
+    [HotPath]
+    void SetDisplacement(BodyHandle body, ReadOnlySpan<DisplacedVolume> volumes);
+
     /// <summary>Asks the providers of medium what fills a point; the first that describes it with a density above 0 answers.</summary>
     /// <param name="dimension">The dimension.</param>
     /// <param name="position">The point.</param>

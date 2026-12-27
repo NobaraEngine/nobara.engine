@@ -27,6 +27,16 @@ public readonly record struct MediumSample(float Density, float Drag, Vector3 Cu
 public readonly record struct MediumBoxSample(float Fraction, MediumSample Medium);
 
 /// <summary>
+/// A part of what a body displaces in a medium: a volume spread evenly in a
+/// box along the axes of the entity of the body.
+/// </summary>
+/// <param name="Center">The center of the box, in the frame of the entity.</param>
+/// <param name="HalfSize">Half the size of the box, in blocks, above 0 on each axis.</param>
+/// <param name="Volume">The volume, in cubic blocks, from 0: less than the box when it is not full.</param>
+[HotPath]
+public readonly record struct DisplacedVolume(Vector3 Center, Vector3 HalfSize, float Volume);
+
+/// <summary>
 /// A provider of medium, such as a fluid module: it tells nPhysics what fills
 /// a point or a box, without nPhysics depending on it.
 /// </summary>

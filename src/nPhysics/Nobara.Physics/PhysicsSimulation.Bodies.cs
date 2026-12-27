@@ -822,6 +822,14 @@ internal sealed partial class PhysicsSimulation
         public bool InMedium;
         public bool MediumAtRest;
 
+        /// <summary>Where the body was when it was last woken because it slept while the medium moved it.</summary>
+        public WorldPosition MediumWokenAt;
+        public Quaternion MediumWokenRotation;
+
+        /// <summary>What the body displaces, in the frame of its entity, instead of its shape; <see langword="null"/> until it is given.</summary>
+        public DisplacedVolume[]? Displaced;
+        public int DisplacedCount;
+
         /// <summary>The chunks of voxels the body holds in its world, while it is dynamic.</summary>
         public VoxelFootprint Voxels;
     }
