@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using System.Runtime.CompilerServices;
 using Nobara.Context;
 using Nobara.Core;
 using Nobara.Core.Mathematics;
@@ -37,6 +38,34 @@ public sealed class SavePointTests : SavePointSuite
         SavePointResult complete = game.Save();
         Assert.Equal((true, 1, 2), (complete.Succeeded, complete.Chunks, complete.Sections));
         using (var reader = new SavedWorldReader(game)) Assert.Equal("block:example.save.lamp[level=4]", reader.FirstBlock(game, new ChunkCoordinate(0, 0, 0)));
+    }
+
+    // The loop thread outlives the engine, as that of a client outlives the servers it hosts.
+    [Fact]
+    public void NothingKeepsAnEngineThatIsDisposed()
+    {
+        WeakReference engine = PlayOnce(_backend);
+        for (int i = 0; i < 3; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.False(engine.IsAlive, "a disposed engine is still referenced");
+    }
+
+    // Not inlined: its locals would keep the engine.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference PlayOnce(MemoryStorageBackend backend)
+    {
+        using SaveGame game = SaveGame.Start(backend, "Alpha", create: true);
+        game.Load(new ChunkCoordinate(0, 0, 0)).SetState(0, game.LampState(4));
+        game.Save();
+
+        // A chunk that changed is written on the loop thread as it leaves memory.
+        game.Load(new ChunkCoordinate(0, 0, 0)).SetState(0, game.LampState(5));
+        game.UnloadAll();
+        return new WeakReference(game.Engine);
     }
 
     [Fact]
