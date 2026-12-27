@@ -150,9 +150,9 @@ _layer.Update(grid, chunk, cells);
 
 - A cell emits the brightest of its block and of its layers, component by
   component. Its filters add up, to 15 at most.
-- The sky stops being direct at the highest cell of a column whose layers take
-  light from it: from there down, it loses one level per block and the filter,
-  as it does sideways. The height maps of nVoxel do not change.
+- A layer dims the sky under it as a block does: the sky that falls straight down
+  loses the filter of each cell, and nothing else. The height maps of nVoxel do
+  not change.
 - nLighting keeps the kind of each cell and compares it: a cell marked in
   `Update` whose kind has the same effect starts nothing. A module may thus mark
   every cell that moved.
@@ -186,12 +186,14 @@ can come from are loaded, it is the one that their blocks give:
 - the chunk and each neighbor compare the light on their common face as soon as
   both are loaded. What nothing explains any more is removed, what is brighter
   spreads;
-- where the height of a column changed, the sky is computed again.
+- where another sky enters the chunk from above, because a roof was built or a
+  pane of tinted glass broke, the sky of that column is computed again.
 
 Light is computed as for a new chunk when the save has none, when the blocks
 changed without nLighting, when the light properties of a block of the chunk
-changed since, when its light layers do something else to light than they did, or
-when color was turned on or off. The message, `LightRecord`,
+changed since, when its light layers do something else to light than they did,
+when color was turned on or off, or when an earlier version of nLighting saved it
+without the sky that entered the chunk. The message, `LightRecord`,
 is in `Schemas/light.proto`.
 
 `lighting.save` turns this off: the light that a world holds is then ignored,
@@ -232,12 +234,12 @@ that enter and leave memory. On the loop thread, as they come:
   leaves the blocks it reached, and its sources and its neighbors spread
   again;
 - a cell of a light layer whose effect changes does the same;
-- a block, or a cell that takes light from the sky in a layer, that moves the
-  height of its column changes the sky of the blocks
-  between the old and the new height, in every loaded chunk of the column;
-- a chunk that loads takes the sky above the height of its columns, the
+- a block that moves the height of its column, or a block or a cell of a layer
+  that takes another part of the sky, changes the sky of the blocks under it, in
+  every loaded chunk of the column;
+- a chunk that loads takes the sky that falls straight down its columns, the
   light of its sources, and the light that waits on the faces of its loaded
-  neighbors; when it raises the height of its columns, the chunks below
+  neighbors; when it closes its columns or filters their sky, the chunks below
   lose that sky;
 - a chunk that leaves memory takes back from its neighbors the light that
   came from it, since it may come back different.
@@ -299,7 +301,9 @@ declares, variants applied, when it starts:
 
 Without color, a source emits its brightest component, and a filter takes
 its smallest one. The sky is white light: a filter always takes its smallest
-component from the sky channel. A value that is not a level from 0 to 15, or three of them,
+component from the sky channel. The sky that falls straight down loses the
+filters it crosses, and no level per block: under a roof of filter `3`, a room is at
+12 from its ceiling to its floor, and under a roof of filter `0 15 15`, at 15. A value that is not a level from 0 to 15, or three of them,
 stops the start with a `BlockLoadException` that names the block.
 
 Light does not cross a face of a block whose `<Opacity>` is `opaque` and
@@ -354,7 +358,13 @@ With the default budget, in the same build, 50,000 light sources across 56
 chunks took 16 ticks of at most 3.4 ms each, instead of one tick of 20 ms.
 Loading the default view area (1,773 chunks of a rough ground with holes)
 took about 590,000 operations, never more than 16,000 in a tick. The heights
-of a column of chunks take 4 KiB, once per column that has light.
+of a column of chunks take 4 KiB, once per column that has light, and 60 KiB
+more from the first cell that filters its sky on, until the column unloads.
+
+Without a block that filters the sky, the filters cost nothing. In a rough ground
+of 405 chunks under a sea of blocks of filter 2, loaded from the bottom up, the
+heights and the sky took about 13 ms more on the loop thread in all, and the
+propagation 14 ms more, in a release build.
 
 An area of 18 chunks with 400 random walls, sources, and filters took about
 580,000 operations to light when it loaded, and none with saved light, in a
@@ -362,10 +372,11 @@ release build.
 
 ## Known limitations
 
-- A filter of a block does not shade the open sky above the height of its column:
-  under a roof of tinted glass, the sky channel is 15. Only a light layer does.
-- A light layer in a chunk that is not loaded does not shade what is under it: a
-  pocket of air below is lit as in the open until that chunk loads.
+- What filters the sky in a chunk that is not loaded does not shade what is under
+  it: a room under a roof of tinted glass, or a pocket of air under water, is lit
+  as in the open until that chunk loads. Saved light knows it, and is corrected
+  once that chunk loads.
+- The sky channel has no color: a colored glass never tints the sky.
 - Saved light that came from a chunk that is not loaded stays until that chunk
   loads, even when that chunk changed since.
 - The faces of an instance-dependent shape come from code: when its `Evaluate`
