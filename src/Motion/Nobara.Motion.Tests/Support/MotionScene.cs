@@ -21,7 +21,7 @@ namespace Nobara.Motion.Tests.Support;
 /// <summary>
 /// A running engine with Motion, whose terrain is a flat ground of stone, every
 /// block below y = 0, and whose blocks weigh: stone 2,500 kilograms, wood
-/// nothing given (the default), lead 10 kilograms for everyone but 5,000 for
+/// nothing given (the default), a plank 500, lead 10 kilograms for everyone but 5,000 for
 /// Motion, a bench of two cells of 300 kilograms, a carved block whose shape
 /// and mass depend on its instance, and grass without collision.
 /// </summary>
@@ -32,6 +32,7 @@ internal sealed class MotionScene : IDisposable
     private static readonly string Blocks = """
         <Block><Name>Stone</Name><Content><Shape>shape:nobara.cube</Shape></Content><Properties><Weight>2500</Weight></Properties></Block>
         <Block><Name>Wood</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+        <Block><Name>Plank</Name><Content><Shape>shape:nobara.cube</Shape></Content><Properties><Weight>500</Weight></Properties></Block>
         <Block><Name>Lead</Name><Content><Shape>shape:nobara.cube</Shape></Content><Properties><Weight>10</Weight><Motion.Weight>5000</Motion.Weight></Properties></Block>
         <Block><Name>Bench</Name><Content><Shape>shape:nobara.cube</Shape><Footprint><Cell x="1"/></Footprint></Content><Properties><Weight>300</Weight></Properties></Block>
         <Block><Name>Carved</Name><Content><Shape>shape:example.carved</Shape></Content><Properties><Weight>1</Weight></Properties></Block>

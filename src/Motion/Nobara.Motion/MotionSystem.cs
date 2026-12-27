@@ -20,7 +20,8 @@ namespace Nobara.Motion;
 /// of mass, and inertia follow its blocks. The notifications of nVoxel adjust
 /// the sums of each grid as blocks change; before each step, the tick system
 /// gives nPhysics the new mass and shape of the grids that changed, and the
-/// forces of their gravity scale.
+/// forces of their gravity scale. It also gives it what the solid blocks of
+/// each grid displace, on which a medium such as water lifts the grid.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -64,6 +65,7 @@ internal sealed partial class MotionSystem : IMotionSystem, ITickSystem, IDispos
     private IShapeRegistry? _shapes;
     private IMultiBlockRegistry? _multiBlocks;
     private BlockMasses? _masses;
+    private SolidStates? _solids;
     private TickSystemHandle? _tick;
     private VoxelNotificationHandle? _notifications;
     private ChunkResidencySubscription? _residency;
@@ -108,6 +110,7 @@ internal sealed partial class MotionSystem : IMotionSystem, ITickSystem, IDispos
     {
         SmallGridBlocks = _context.Settings.GetInt(MotionSettings.SmallGridBlocks);
         _masses = BlockMasses.Build(_blocks!, _shapes!, _multiBlocks!, _blocks!.ResolveProperty(_context, _weight), message => _context.Logger.Warning(message));
+        _solids = SolidStates.Build(_blocks!, _shapes!);
         StartCollision();
         StartCrushes();
     }
@@ -377,12 +380,18 @@ internal sealed partial class MotionSystem : IMotionSystem, ITickSystem, IDispos
                 record.Instances.Clear();
                 Count(record);
                 RefreshSurface(record);
+                record.Displacement.ChangeAll();
                 record.Dirty = true;
             }
 
             if (record.Dirty)
             {
                 Apply(record);
+            }
+
+            if (record.Displacement.Update(record.Grid, record.Mass.Blocks, _solids!))
+            {
+                _physics.SetDisplacement(record.Body, record.Displacement.Volumes);
             }
 
             UpdateCollision(record);
@@ -407,6 +416,9 @@ internal sealed partial class MotionSystem : IMotionSystem, ITickSystem, IDispos
 
     /// <summary>Gets the sums of a grid, as the notifications left them.</summary>
     internal GridMass SumsOf(Grid grid) => Require(grid).Mass;
+
+    /// <summary>Gets what a grid displaces, as the last tick left it.</summary>
+    internal GridDisplacement DisplacementOf(Grid grid) => Require(grid).Displacement;
 
     /// <summary>Counts every block of a grid again, without changing its record: what the sums should be.</summary>
     internal GridMass Recount(Grid grid)
@@ -480,6 +492,11 @@ internal sealed partial class MotionSystem : IMotionSystem, ITickSystem, IDispos
             if (change.OldState == change.NewState && !(change.DataChanged && _masses.IsInstance(change.NewState)))
             {
                 continue;
+            }
+
+            if (_solids!.MayDiffer(change.OldState, change.NewState))
+            {
+                record.Displacement.Change(CellOf(notification.Chunk, change.LocalIndex));
             }
 
             Vector3 corner = Corner(notification.Chunk, change.LocalIndex);
@@ -778,6 +795,7 @@ internal sealed partial class MotionSystem : IMotionSystem, ITickSystem, IDispos
         public float GravityScale = 1f;
         public GridMass Mass;
         public Dictionary<InstanceKey, BlockMass> Instances { get; } = [];
+        public GridDisplacement Displacement { get; } = new();
         public bool Dirty;
         public bool Recount;
         public bool Small;
