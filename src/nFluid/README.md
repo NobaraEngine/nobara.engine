@@ -20,7 +20,8 @@ Fluids react with each other and with blocks, as the
 sweep away the blocks that they destroy.
 [Fluids](../../docs/explanation/fluids.md) explains these rules and their cost.
 
-With nLighting, a fluid may [emit light and filter it](#light).
+With nLighting, a fluid may [emit light and filter it](#light). With nPhysics, it
+[lifts, slows, and carries](#bodies-in-a-fluid) the bodies and the characters in it.
 
 The client extension nFluid.Renderer draws the fluids.
 
@@ -63,6 +64,7 @@ Platform module, on the client.
 | `nobara.lighting` | `^1.0` | Optional |
 | `nobara.network` | `^1.0` | Optional |
 | `nobara.network.voxel` | `^1.0` | Optional |
+| `nobara.physics` | `^1.0` | Optional |
 | `nobara.renderer` | `^1.0` | Optional |
 <!-- nobara:generated:end -->
 
@@ -114,7 +116,7 @@ answered the request of a block there.
 
 | Type | Use |
 | --- | --- |
-| `Fluid` | A fluid: mode, viscosity, flow distance, forming of sources, density, appearance, and its resource. |
+| `Fluid` | A fluid: mode, viscosity, flow distance, forming of sources, density, drag, appearance, and its resource. |
 | `FluidReaction`, `FluidReactionResult` | A reaction: the fluid, what it touches, its conditions, its priority, and what both cells become. |
 | `FluidCell` | What a cell holds, in 16 bits: the fluid, an amount from 0 to 255, and whether it is a [source](../../docs/explanation/glossary.md#source) or part of a [reservoir](../../docs/explanation/glossary.md#reservoir). |
 | `FluidCapacity` | What a block leaves: the largest amount, and the openings of each face. |
@@ -215,6 +217,29 @@ darker than its shore. Each context does it for its own layer, server or client.
   in the first cell of water, 13 in the next, and none from the fifteenth on. A darker
   water takes a stronger filter.
 - Without such a fluid, nFluid adds nothing to the light, and its cost is none.
+
+### Bodies in a fluid
+
+With nPhysics active, nFluid is a [provider of
+medium](../nPhysics/README.md#providers-of-medium): nPhysics asks it what fills a point or
+a box, and moves the bodies and the characters accordingly. Nothing has to be called, and
+each context answers from its own layer, server or client.
+
+- A cell is filled from its bottom, to its amount out of its capacity: 102 units in a cell
+  of air stand 0.4 block high.
+- The density and the drag are the `<Density>` and the `<Drag>` of the
+  [`Fluid`](../../docs/reference/formats/fluid.md#content). Two fluids in a box count by
+  their volumes there.
+- Down a box, the immersed part is exact. Across, it is exact up to 4 cells on an axis; a
+  larger box is read in 4 columns along it, so its cost stays bounded.
+- The current runs toward the lower cells, over the edge of a fall, and down inside a fall.
+  At its strongest, it is a quarter of the speed at which the fluid spreads: 1.5 blocks per
+  second for a viscosity of 5 at 30 ticks per second. It weakens where the surface slopes by
+  less than an eighth of a block, and a surface that is flat to about a unit per cell has none.
+- Each column of a box has the current of its highest cell of fluid.
+
+`IPhysicsSystem.TrySampleMedium` and `TrySampleMediumBox` give a module the same answers; the
+tick system that calls them declares the read of `IVoxelWorlds.ChunkAccess`.
 
 ### Reactions
 
@@ -390,7 +415,7 @@ that is received again while it is in memory is told as a whole.
 
 | Type | Prefix | Content |
 | --- | --- | --- |
-| [`Fluid`](../../docs/reference/formats/fluid.md) | `fluid:` | Mode, viscosity, flow distance, forming of sources, density, and appearance. |
+| [`Fluid`](../../docs/reference/formats/fluid.md) | `fluid:` | Mode, viscosity, flow distance, forming of sources, density, drag, and appearance. |
 | [`FluidReaction`](../../docs/reference/formats/fluid-reaction.md) | `fluidreaction:` | A fluid, what it touches, conditions, priority, and what both cells become. |
 
 ## Constraints
@@ -480,13 +505,28 @@ that is received again while it is in memory is told as a whole.
   | Volume, filter 1 | 231,000 | 266 ms in 1,190 ticks | 0.5 ms |
 
   A chunk of a sea that loads takes about 0.09 ms more with a filter.
+- What nPhysics asks, in still water, in a release build on a desktop computer. It allocates
+  nothing, except for a block whose shape depends on its data:
+
+  | Question | Time |
+  | --- | --- |
+  | A point | 0.2 µs |
+  | A box of 1 block a side, in one cell or across eight | 0.5 to 0.8 µs |
+  | A box of 4 blocks a side | 4 µs |
+  | A box of 16 blocks a side | 10 µs |
+  | A box of 4 blocks a side in chunks without fluid | 0.15 µs |
+
 - A server keeps 80 KiB, and the last messages, per chunk whose fluid changes and that a
   client holds, until ten updates after the last change: two seconds by default. They come from a pool, and sending and applying the
   updates allocate nothing once warm.
 
 ## Known limitations
 
-- No fluid acts on an entity.
+- The fluid of a grid that is not the terrain does nothing to the bodies and the characters.
+- For nPhysics, the fluid of a cell takes its whole width: the boxes of its block are not
+  taken away, and a slab whose room is full counts as a full cell.
+- The amounts that a client holds differ from those of its server while a fluid runs, so the
+  movement of a player in it may be corrected.
 - A block does not react with the fluid of its own cell, such as a slab in water, and
   a block of several cells does not react at all.
 - A volume has no pressure: it does not rise in the other branch of a U-shaped tube.

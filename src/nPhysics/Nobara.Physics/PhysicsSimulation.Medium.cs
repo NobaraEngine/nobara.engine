@@ -21,6 +21,7 @@ namespace Nobara.Physics;
 /// child of a compound. The share of a box that is in the medium, times the
 /// share of the volume of the shape that the box stands for, is what it
 /// displaces there; where the boxes are makes the body turn upright or over.
+/// A body given its volumes, such as a grid, is lifted through those instead.
 /// </remarks>
 internal sealed partial class PhysicsSimulation
 {
@@ -36,6 +37,12 @@ internal sealed partial class PhysicsSimulation
     /// was taken a little further, and a surface is found to a fraction of a box.
     /// </summary>
     private const float MediumRestAcceleration = 0.5f;
+
+    /// <summary>How far a body that the medium still moves goes between two times that it falls asleep, in blocks; under it, something holds it.</summary>
+    private const float MediumRestDistance = 1e-3f;
+
+    /// <summary>The most volumes given to a body that are each taken in four columns.</summary>
+    private const int ColumnedVolumes = 8;
 
     private readonly List<MediumProviderHandle> _mediums = [];
     private bool _mediumsChanged;
@@ -96,6 +103,31 @@ internal sealed partial class PhysicsSimulation
         return false;
     }
 
+    [HotPath]
+    public void SetDisplacement(BodyHandle body, ReadOnlySpan<DisplacedVolume> volumes)
+    {
+        ref BodyRecord record = ref RequireBody(body);
+        for (int i = 0; i < volumes.Length; i++)
+        {
+            DisplacedVolume volume = volumes[i];
+            if (!IsFinite(volume.Center) || !IsFinite(volume.HalfSize) || !(volume.HalfSize.X > 0 && volume.HalfSize.Y > 0 && volume.HalfSize.Z > 0) || !(volume.Volume >= 0) || !float.IsFinite(volume.Volume))
+            {
+                throw new ArgumentException($"A displaced volume is finite, in a box whose size is above 0; here {volume}.", nameof(volumes));
+            }
+        }
+
+        if (record.Displaced is null || record.Displaced.Length < volumes.Length)
+        {
+            record.Displaced = GrowDisplacement(volumes.Length);
+        }
+
+        volumes.CopyTo(record.Displaced);
+        record.DisplacedCount = volumes.Length;
+    }
+
+    [AllocatingWork("The volumes of a body are kept in an array, which grows to their number.")]
+    private static DisplacedVolume[] GrowDisplacement(int count) => new DisplacedVolume[Math.Max(4, (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)count))];
+
     private void RemoveMediumProvider(MediumProviderHandle handle)
     {
         _mediums.Remove(handle);
@@ -124,8 +156,8 @@ internal sealed partial class PhysicsSimulation
 
     /// <summary>
     /// Gives each dynamic body in a medium the acceleration of its step, and
-    /// wakes the sleeping bodies whose medium changed. The bodies of grids are
-    /// left out.
+    /// wakes the sleeping bodies whose medium changed. The body of a grid
+    /// displaces only what its volumes say.
     /// </summary>
     [HotPath]
     private void ApplyMedium(float delta)
@@ -140,7 +172,7 @@ internal sealed partial class PhysicsSimulation
         for (int i = 0; i < _bodyHigh; i++)
         {
             ref BodyRecord body = ref _bodies[i];
-            if (!body.Alive || body.World is null || body.Grid is not null)
+            if (!body.Alive || body.World is null || (body.Grid is not null && body.Displaced is null))
             {
                 continue;
             }
@@ -166,7 +198,11 @@ internal sealed partial class PhysicsSimulation
             if (state.IsAsleep)
             {
                 bool changed = Differs(load, body.Medium, body, body.MediumAtRest || everyBody ? MediumWakeAcceleration : MediumRestAcceleration);
-                if (!body.MediumAtRest)
+                if (!body.MediumAtRest && SleptTooSoon(ref body, state, load))
+                {
+                    changed = true;
+                }
+                else if (!body.MediumAtRest)
                 {
                     body.Medium = load;   // as it fell asleep: what later answers are compared with
                     body.MediumAtRest = true;
@@ -214,14 +250,20 @@ internal sealed partial class PhysicsSimulation
     [HotPath]
     private void Accelerate(in BodyRecord body, in BackendBodyState state, in MediumLoad load, float delta)
     {
+        Acceleration(body, state, load, DragShare(load.DragMass / body.Mass, delta), out Vector3 linear, out Vector3 angular);
+        SetAcceleration(body, linear - _gravity, angular);   // the world adds the gravity
+    }
+
+    /// <summary>Gets the acceleration of a body under a load and the gravity, times the share that the drag leaves over the step.</summary>
+    [HotPath]
+    private void Acceleration(in BodyRecord body, in BackendBodyState state, in MediumLoad load, float share, out Vector3 linear, out Vector3 angular)
+    {
         float rate = load.DragMass / body.Mass;
-        float share = DragShare(rate, delta);
         Vector3 current = load.DragMass > 0 ? load.Flow / load.DragMass : Vector3.Zero;
-        Vector3 linear = (share * (Buoyant(_gravity, load.Mass, body.Mass) + (rate * (current - state.LinearVelocity)))) - _gravity;   // the world adds the gravity
+        linear = share * (Buoyant(_gravity, load.Mass, body.Mass) + (rate * (current - state.LinearVelocity)));
         Vector3 torque = Vector3.Cross(load.Arm, -_gravity);
         Quaternion inverse = Quaternion.Conjugate(state.Rotation);
-        Vector3 angular = share * (Vector3.Transform(Turned(body.Inertia, Vector3.Transform(torque, inverse)), state.Rotation) - (rate * state.AngularVelocity));
-        SetAcceleration(body, linear, angular);
+        angular = share * (Vector3.Transform(Turned(body.Inertia, Vector3.Transform(torque, inverse)), state.Rotation) - (rate * state.AngularVelocity));
     }
 
     /// <summary>Sets the acceleration of a body on top of the gravity, in its world and in those of its ghosts.</summary>
@@ -233,6 +275,41 @@ internal sealed partial class PhysicsSimulation
         {
             _ghosts[g].Host!.Backend.SetAcceleration(_ghosts[g].BackendId, linear, angular);
         }
+    }
+
+    /// <summary>
+    /// Tells whether a body fell asleep while the medium still moves it. The
+    /// backend puts a slow body to sleep, and a heavy raft whose load has just
+    /// moved is slow at first. A body that something holds, such as a stone on
+    /// the bottom, is pushed too, but has not moved since it was last woken
+    /// here: it sleeps.
+    /// </summary>
+    [HotPath]
+    private bool SleptTooSoon(ref BodyRecord body, in BackendBodyState state, in MediumLoad load)
+    {
+        if (load.Mass <= 0)
+        {
+            return false;
+        }
+
+        float radius = _shapes[body.Shape.Index].Radius;
+        Acceleration(body, state, load, 1, out Vector3 linear, out Vector3 angular);
+        if (linear.Length() + (angular.Length() * radius) < MediumWakeAcceleration)
+        {
+            return false;
+        }
+
+        WorldPosition position = PhysicsFrame.ToWorld(body.World!.Origin, state.Position);
+        Quaternion rotation = Quaternion.Normalize(state.Rotation);
+        Quaternion turn = rotation * Quaternion.Conjugate(body.MediumWokenRotation);
+        float turned = 2 * new Vector3(turn.X, turn.Y, turn.Z).Length() * radius;
+        if (position.RelativeTo(body.MediumWokenAt).Length() + turned < MediumRestDistance)
+        {
+            return false;
+        }
+
+        (body.MediumWokenAt, body.MediumWokenRotation) = (position, rotation);
+        return true;
     }
 
     /// <summary>Tells whether the medium of a sleeping body changed enough to move it.</summary>
@@ -265,6 +342,19 @@ internal sealed partial class PhysicsSimulation
 
         WorldPosition center = PhysicsFrame.ToWorld(body.World!.Origin, position);
         MediumLoad load = default;
+        if (body.Displaced is not null)
+        {
+            // A single box has no torque of its own to level a body: few of them are taken in columns.
+            bool columns = body.DisplacedCount <= ColumnedVolumes;
+            for (int i = 0; i < body.DisplacedCount; i++)
+            {
+                ref readonly DisplacedVolume volume = ref body.Displaced[i];
+                ImmerseBox(body.Dimension, center, rotation, Vector3.Zero, volume.HalfSize, volume.Volume, Vector3.Transform(volume.Center - body.Center, rotation), columns, ref load);
+            }
+
+            return load;
+        }
+
         ShapeDescription shape = _shapes[body.Shape.Index].Description!;
         if (shape.Kind != ShapeKind.Compound)
         {
@@ -309,8 +399,17 @@ internal sealed partial class PhysicsSimulation
         }
 
         Bounds(description, out Vector3 minimum, out Vector3 maximum);
-        Vector3 middle = (minimum + maximum) / 2;
-        Vector3 half = (maximum - minimum) / 2;
+        ImmerseBox(dimension, body, rotation, (minimum + maximum) / 2, (maximum - minimum) / 2, slot.Volume, offset, columns, ref load);
+    }
+
+    /// <summary>
+    /// Adds to a load what a box displaces of a volume spread evenly in it.
+    /// The offset is along the axes of the world; the middle, in the frame of
+    /// the box, moves where the medium is taken and not where it pushes.
+    /// </summary>
+    [HotPath]
+    private void ImmerseBox(DimensionId dimension, in WorldPosition body, Quaternion rotation, Vector3 middle, Vector3 half, float volume, Vector3 offset, bool columns, ref MediumLoad load)
+    {
         Vector3 up = Vector3.Transform(Vector3.UnitY, Quaternion.Conjugate(rotation));   // the vertical in the frame of the shape
         Vector3 steep = Vector3.Abs(up);
         Vector3 along = steep.Y >= steep.X && steep.Y >= steep.Z ? Vector3.UnitY : steep.X >= steep.Z ? Vector3.UnitX : Vector3.UnitZ;
@@ -329,7 +428,7 @@ internal sealed partial class PhysicsSimulation
                 // hull is taken as its center of mass: the exact centroid of its volume is not known here, and an offset
                 // of its bounds from it would make an immersed hull turn forever.
                 Vector3 pushed = place + (half * down * (1f - sample.Fraction));
-                load.Add(sample.Medium, slot.Volume / count * sample.Fraction, offset + Vector3.Transform(pushed, rotation));
+                load.Add(sample.Medium, volume / count * sample.Fraction, offset + Vector3.Transform(pushed, rotation));
             }
         }
     }
@@ -338,9 +437,17 @@ internal sealed partial class PhysicsSimulation
     [HotPath]
     private static Vector3 Turned(in BodyInertia inertia, Vector3 torque)
     {
-        var x = new Vector3(inertia.XX, inertia.YX, inertia.ZX);
-        var y = new Vector3(inertia.YX, inertia.YY, inertia.ZY);
-        var z = new Vector3(inertia.ZX, inertia.ZY, inertia.ZZ);
+        // In units of its own size: the determinant of the inertia of a large grid is past the range of a float.
+        float unit = MathF.Max(inertia.XX, MathF.Max(inertia.YY, inertia.ZZ));
+        if (!(unit > 0))
+        {
+            return Vector3.Zero;
+        }
+
+        torque /= unit;
+        var x = new Vector3(inertia.XX, inertia.YX, inertia.ZX) / unit;
+        var y = new Vector3(inertia.YX, inertia.YY, inertia.ZY) / unit;
+        var z = new Vector3(inertia.ZX, inertia.ZY, inertia.ZZ) / unit;
         Vector3 yz = Vector3.Cross(y, z);
         float determinant = Vector3.Dot(x, yz);
         return determinant > 0 && float.IsFinite(determinant)
@@ -373,6 +480,7 @@ internal sealed partial class PhysicsSimulation
     private void ImmerseCharacter(ref CharacterRecord record, in CharacterBody body, ref CharacterState state)
     {
         record.Medium = default;
+        record.IsMediumUnknown = false;
         state.Immersion = 0;
         state.MediumDensity = 0;
         state.IsHeadImmersed = false;

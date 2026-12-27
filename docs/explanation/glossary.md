@@ -203,7 +203,8 @@ turns each target into an installed game and an archive.
 
 The upward push of a [medium](#medium) on what is in it: the weight of the
 medium displaced. A body floats where it displaces its own mass. See
-[the physics of nPhysics](physics.md#bodies-in-a-medium).
+[the physics of nPhysics](physics.md#bodies-in-a-medium), and
+[grids that float](moving-grids.md#grids-that-float).
 
 ### Bus
 

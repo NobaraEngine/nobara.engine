@@ -10,6 +10,7 @@ using Nobara.Core.Loading;
 using Nobara.Core.Logging;
 using Nobara.Core.Mathematics;
 using Nobara.Entity;
+using Nobara.Fluid;
 using Nobara.Game;
 using Nobara.Items;
 using Nobara.Physics;
@@ -55,6 +56,9 @@ internal sealed class MotionHarness : IDisposable
     /// <summary>Gets or sets what the game module does when it initializes, before nVoxel starts: register shapes, providers of chunks.</summary>
     public Action<MotionProbe>? Configure { get; set; }
 
+    /// <summary>Gets or sets whether nFluid is among the modules.</summary>
+    public bool HasFluids { get; set; }
+
     public MotionProbe Probe { get; private set; } = null!;
 
     public BepuModule Module { get; private set; } = null!;
@@ -74,6 +78,11 @@ internal sealed class MotionHarness : IDisposable
             States = new F.InitialStates { Server = PlayStateId },
         };
         var ids = new List<string> { "nobara.game", "nobara.context", "nobara.entity", "nobara.items", "nobara.blocks", "nobara.voxel", PhysicsModule.ModuleId, BepuModule.ModuleId, MotionModule.ModuleId, GameId };
+        if (HasFluids)
+        {
+            ids.Insert(ids.Count - 1, FluidModule.ModuleId);
+        }
+
         foreach (string id in ids)
         {
             distribution.Modules.Add(new F.DistributionModule { Id = id, Version = "1.0.0", Hash = ByteString.CopyFrom(new byte[32]) });
@@ -134,6 +143,14 @@ internal sealed class MotionHarness : IDisposable
     {
         public ModuleImage Discover(ExpectedModule module)
         {
+            if (module.Id == FluidModule.ModuleId)
+            {
+                using Stream stream = typeof(FluidModule).Assembly.GetManifestResourceStream("nobara/module.pb")!;
+                using var copy = new MemoryStream();
+                stream.CopyTo(copy);
+                return new ModuleImage(module.Id, "memory:" + module.Id, copy.ToArray());
+            }
+
             F.ModuleManifest manifest = module.Id switch
             {
                 "nobara.game" => Manifest("nobara.game", "Game"),
@@ -161,6 +178,7 @@ internal sealed class MotionHarness : IDisposable
             PhysicsModule.ModuleId => new LoadedModule(typeof(PhysicsModule).Assembly, () => new PhysicsModule()),
             BepuModule.ModuleId => new LoadedModule(typeof(BepuModule).Assembly, () => harness.Module = new BepuModule()),
             MotionModule.ModuleId => new LoadedModule(typeof(MotionModule).Assembly, () => new MotionModule()),
+            FluidModule.ModuleId => new LoadedModule(typeof(FluidModule).Assembly, () => new FluidModule()),
             _ => new LoadedModule(typeof(MotionProbe).Assembly, () => harness.Probe = new MotionProbe(harness.Configure), name => name == "nobara/resources.pb" && harness.Resources is not null ? new MemoryStream(harness.Resources) : null),
         };
 
@@ -170,6 +188,11 @@ internal sealed class MotionHarness : IDisposable
             foreach (string dependency in new[] { MotionModule.ModuleId, PhysicsModule.ModuleId, "nobara.voxel", "nobara.blocks", "nobara.items", "nobara.entity", "nobara.context", "nobara.game" })
             {
                 manifest.Dependencies.Add(new F.Dependency { Id = dependency, Range = "^1.0" });
+            }
+
+            if (harness.HasFluids)
+            {
+                manifest.Dependencies.Add(new F.Dependency { Id = FluidModule.ModuleId, Range = "^1.0" });
             }
 
             manifest.States.Add(new F.StateDeclaration { Id = PlayStateId });

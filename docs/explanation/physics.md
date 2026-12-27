@@ -304,6 +304,8 @@ forces itself.
   vertical, and each is lifted by what it displaces, where it displaces it.
   The side that goes deeper is lifted more, so that a raft levels by itself,
   with no rule for it.
+- **Volumes of its own.** A module can say what a body displaces when its
+  shape does not: a grid is lifted by its solid blocks, which Motion gives.
 - **With the gravity.** The forces of the medium are an acceleration that the
   backend adds to the gravity in each substep, not an impulse before the
   step. An impulse would leave a floating crate with the velocity of one step
@@ -317,7 +319,9 @@ forces itself.
   past it.
 - **Asleep.** A sleeping body costs a few samples every 8 steps. It keeps the
   forces it fell asleep with, and wakes when the new ones differ: when the
-  level drops, or when a current starts.
+  level drops, or when a current starts. A large raft leans so slowly at
+  first that the backend takes it for a body at rest: nPhysics wakes a body
+  that is not balanced, as long as it moves between two times.
 
 A character is lifted and slowed by the same rules, in its own controller,
 since it is not a body of the backend. It displaces a volume that its

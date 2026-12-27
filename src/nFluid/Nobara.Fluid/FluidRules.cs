@@ -26,6 +26,7 @@ internal static class FluidRules
     public const int DefaultViscosity = 5;
     public const int DefaultFlowDistance = 7;
     public const float DefaultDensity = 1000;
+    public const float DefaultDrag = 2;
     public const float DefaultFogDistance = 16;
 
     public static void Check(Schemas.Fluid content, List<FluidRuleProblem> problems)
@@ -43,6 +44,11 @@ internal static class FluidRules
         CheckRange(content.HasViscosity, content.Viscosity, 1, 1200, "Viscosity", problems);
         CheckRange(content.HasFlowDistance, content.FlowDistance, 1, 64, "FlowDistance", problems);
         CheckPositive(content.HasDensity, content.Density, "Density", problems);
+        if (content.HasDrag && !(content.Drag >= 0 && float.IsFinite(content.Drag)))
+        {
+            problems.Add(new FluidRuleProblem(OutOfRange, "the value must be 0 or more", "Drag"));
+        }
+
         if (content.Appearance is not { } appearance)
         {
             return;

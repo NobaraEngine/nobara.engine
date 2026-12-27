@@ -21,6 +21,7 @@ public sealed class FluidTests
     [InlineData("<Mode>Volume</Mode><FlowDistance>3</FlowDistance>", "NFLD002")]
     [InlineData("<Mode>Volume</Mode><FormsSources>true</FormsSources>", "NFLD002")]
     [InlineData("<Mode>Levels</Mode><Density>0</Density>", "NFLD003")]
+    [InlineData("<Mode>Levels</Mode><Drag>-1</Drag>", "NRC310")]
     [InlineData("<Mode>Levels</Mode><Appearance color=\"blue\"/>", "NFLD001")]
     [InlineData("<Mode>Levels</Mode><Appearance><Fog color=\"#12345\"/></Appearance>", "NFLD001")]
     [InlineData("<Mode>Levels</Mode><Appearance><Fog color=\"#123456\" distance=\"0\"/></Appearance>", "NFLD003")]
@@ -56,6 +57,16 @@ public sealed class FluidTests
         Assert.Equal((true, false), (harness.Fluid("water").FormsSources, oil.FormsSources));
         Assert.False(harness.Fluids.TryGet("fluid:example.game.acid", out _));
         Assert.Throws<KeyNotFoundException>(() => harness.Fluids.Get("fluid:example.game.acid"));
+    }
+
+    [Fact]
+    public void AFluidWithoutADragTakesTheDefaultAndMayHaveNone()
+    {
+        const string Tar = "<Fluid><Name>Tar</Name><Content><Mode>Levels</Mode><Drag>12.5</Drag></Content></Fluid>";
+        const string Mist = "<Fluid><Name>Mist</Name><Content><Mode>Volume</Mode><Drag>0</Drag></Content></Fluid>";
+        using FluidHarness harness = FluidHarness.Start(FluidHarness.Water + Tar + Mist);
+
+        Assert.Equal((2f, 12.5f, 0f), (harness.Fluid("water").Drag, harness.Fluid("tar").Drag, harness.Fluid("mist").Drag));
     }
 
     [Fact]

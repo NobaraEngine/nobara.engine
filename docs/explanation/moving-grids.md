@@ -78,6 +78,37 @@ is [crushed](glossary.md#crush), and the game decides what happens through
 the crush handlers of Motion: by default, the grid stops where it was before
 the step, and goes on once the way is free.
 
+## Grids that float
+
+A raft put on a lake floats, a hull of iron sinks, and a barge loaded on one
+side leans to that side. The rules are those of every
+[body in a medium](physics.md#bodies-in-a-medium), which nPhysics applies; a
+grid only has to say what it displaces. Three modules share the work, and
+none of them knows the other two but through nPhysics:
+
+| Module | Gives |
+| --- | --- |
+| nFluid, or another provider of medium | what fills a box of the world: the immersed share, the density, the drag, the current |
+| Motion | the solid volume of the grid, and where it is |
+| nPhysics | the lift, the drag, the torque, and the sleep |
+
+- **Solid blocks only.** A block displaces the volume of its collision boxes,
+  and a block without collision nothing. The air in a hull counts as the
+  water around: the grid does not push the water of the terrain away, which is
+  there inside the hull too. So a hull floats when its material is lighter
+  than the water, whatever its form.
+- **Groups of blocks.** Asking for the water around each of ten thousand
+  blocks would cost too much, so Motion gathers them in cubes of 1, 2, 4, 8,
+  or 16 blocks a side, larger for larger grids. A group stands for its blocks
+  by a box of the same volume, center, and spread. Once it is under water, it
+  pushes and turns the grid exactly as its blocks would; while the surface
+  crosses it, the height and the lean of the grid are a little off.
+- **Blocks that change.** As for the mass, a notification of nVoxel makes the
+  group of the block be added up again, and no other.
+- **Balance.** No rule levels a raft. Each group is pushed where it is: the
+  side that goes deeper is pushed more, until the push passes through the
+  center of mass.
+
 ## Joints
 
 A windmill turns its sails on its tower, a ferry carries a crane whose boom

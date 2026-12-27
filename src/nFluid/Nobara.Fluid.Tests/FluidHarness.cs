@@ -21,6 +21,8 @@ using Nobara.Network;
 using Nobara.Network.Entities;
 using Nobara.Network.Entities.Tests.Support;
 using Nobara.Network.Voxel;
+using Nobara.Physics;
+using Nobara.Physics.Bepu;
 using Nobara.ResourceCompiler;
 using Nobara.ResourceCompiler.Nof;
 using Nobara.Voxel;
@@ -65,6 +67,13 @@ internal sealed class FluidHarness : IDisposable
 
     private static readonly (string Id, Type Type, Func<IModule> Create) LitModule = (LightingModule.Id, typeof(LightingModule), () => new LightingModule());
 
+    /// <summary>nPhysics, and the backend without which it does not start.</summary>
+    private static readonly (string Id, Type Type, Func<IModule> Create)[] PhysicalModules =
+    [
+        (PhysicsModule.ModuleId, typeof(PhysicsModule), () => new PhysicsModule()),
+        (BepuModule.ModuleId, typeof(BepuModule), () => new BepuModule()),
+    ];
+
     private static readonly (string Id, Type Type, Func<IModule> Create) NetworkedModule = ("nobara.network", typeof(NetworkModule), () => new NetworkModule());
 
     /// <summary>The modules that send the chunks to clients.</summary>
@@ -82,11 +91,12 @@ internal sealed class FluidHarness : IDisposable
     private readonly Action<ModuleContext>? _initialize;
     private readonly bool _streams;
     private readonly bool _lights;
+    private readonly bool _physics;
     private readonly (string Key, string Value)[] _settings;
     private Engine? _engine;
 
-    private FluidHarness(byte[] resources, LinkHub? hub, byte[]? addon, Action<ModuleContext>? initialize, (string Key, string Value)[]? settings, bool lights) =>
-        (_resources, _hub, _addon, _initialize, _streams, _settings, _lights) = (resources, hub, addon, initialize, settings is not null, settings ?? [], lights);
+    private FluidHarness(byte[] resources, LinkHub? hub, byte[]? addon, Action<ModuleContext>? initialize, (string Key, string Value)[]? settings, bool lights, bool physics) =>
+        (_resources, _hub, _addon, _initialize, _streams, _settings, _lights, _physics) = (resources, hub, addon, initialize, settings is not null, settings ?? [], lights, physics);
 
     /// <summary>Gets the free part of a tank, from 0 to 1: data of its block.</summary>
     public static BlockDataType<float> Room { get; } = new(
@@ -116,10 +126,10 @@ internal sealed class FluidHarness : IDisposable
     /// <summary>Gets the transport, when a hub links the engine to another one.</summary>
     public TestLink Link { get; private set; } = null!;
 
-    /// <summary>Gets the modules of the engine, with nNetwork when a hub links it to another one, nNetwork.Voxel when it has settings for it, and nLighting when the test asks for light.</summary>
-    private IEnumerable<(string Id, Type Type, Func<IModule> Create)> Loaded => [.. _hub is null ? [] : new[] { NetworkedModule }, .. RealModules, .. _hub is not null && _streams ? StreamingModules : [], .. _lights ? new[] { LitModule } : []];
+    /// <summary>Gets the modules of the engine, with nNetwork when a hub links it to another one, nNetwork.Voxel when it has settings for it, and nLighting or nPhysics when the test asks for light or for physics.</summary>
+    private IEnumerable<(string Id, Type Type, Func<IModule> Create)> Loaded => [.. _hub is null ? [] : new[] { NetworkedModule }, .. RealModules, .. _hub is not null && _streams ? StreamingModules : [], .. _lights ? new[] { LitModule } : [], .. _physics ? PhysicalModules : []];
 
-    public static FluidHarness Start(string fluids = Water + Oil, bool developmentMode = true, Side side = Side.Server, int? budget = null, int? workers = null, LinkHub? hub = null, string? addon = null, Action<ModuleContext>? initialize = null, (string Key, string Value)[]? streaming = null, bool lights = false)
+    public static FluidHarness Start(string fluids = Water + Oil, bool developmentMode = true, Side side = Side.Server, int? budget = null, int? workers = null, LinkHub? hub = null, string? addon = null, Action<ModuleContext>? initialize = null, (string Key, string Value)[]? streaming = null, bool lights = false, bool physics = false)
     {
         CompiledModule game = CompileGame(fluids);
         byte[]? added = null;
@@ -130,7 +140,7 @@ internal sealed class FluidHarness : IDisposable
             added = result.Bundle!.ToByteArray();
         }
 
-        var harness = new FluidHarness(game.Resources.ToByteArray(), hub, added, initialize, streaming, lights);
+        var harness = new FluidHarness(game.Resources.ToByteArray(), hub, added, initialize, streaming, lights, physics);
         try
         {
             harness.Load(developmentMode, side, budget, workers);

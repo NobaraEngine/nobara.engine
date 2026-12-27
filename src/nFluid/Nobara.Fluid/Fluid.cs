@@ -70,6 +70,7 @@ public sealed class Fluid
         FlowDistance = Mode != FluidMode.Levels ? 0 : content.HasFlowDistance ? content.FlowDistance : FluidRules.DefaultFlowDistance;
         FormsSources = Mode == FluidMode.Levels && (!content.HasFormsSources || content.FormsSources);
         Density = content.HasDensity ? content.Density : FluidRules.DefaultDensity;
+        Drag = content.HasDrag ? content.Drag : FluidRules.DefaultDrag;
         if (content.Appearance is not { } appearance)
         {
             return;
@@ -90,6 +91,7 @@ public sealed class Fluid
         Viscosity = FluidRules.DefaultViscosity;
         FlowDistance = FluidRules.DefaultFlowDistance;
         Density = FluidRules.DefaultDensity;
+        Drag = FluidRules.DefaultDrag;
     }
 
     /// <summary>Gets the object identifier: <c>fluid:example.fluids.water</c>.</summary>
@@ -128,6 +130,14 @@ public sealed class Fluid
 
     /// <summary>Gets the mass of a cubic meter, in kilograms.</summary>
     public float Density { [HotPath] get; }
+
+    /// <summary>
+    /// Gets how fast the fluid takes what moves in it to its own velocity, per
+    /// second: the rate for a body that is wholly immersed and as dense as the
+    /// fluid. It is not the <see cref="Viscosity"/>, which is how slowly the
+    /// fluid spreads over the cells.
+    /// </summary>
+    public float Drag { [HotPath] get; }
 
     /// <summary>Gets the texture, such as <c>texture://Example/Textures/Water</c>, or <see langword="null"/>.</summary>
     public string? Texture { get; }
