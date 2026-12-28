@@ -184,7 +184,7 @@ internal sealed partial class PhysicsSimulation
             _ignoredGrid = voxels;
             GatherBoxes(record.Dimension, frame, Vector3.Min(minimum, minimum + push) - new Vector3(Skin), Vector3.Max(maximum, maximum + push) + new Vector3(Skin), body.Filter);
             _ignoredGrid = null;
-            Vector3 made = Collide(minimum, maximum, push, out _);
+            Vector3 made = Collide(minimum, maximum, push, zFirst: false, out _);
             if (Vector3.DistanceSquared(made, push) <= Skin * Skin)
             {
                 feet += made;

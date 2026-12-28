@@ -97,6 +97,113 @@ public sealed class CharacterTests(ITestOutputHelper output)
         Assert.Equal(3f, scene.Velocity(character).Z, 3);
     }
 
+    [Theory]
+    [InlineData(1, 1, false)]
+    [InlineData(1, -1, false)]
+    [InlineData(-1, 1, false)]
+    [InlineData(-1, -1, false)]
+    [InlineData(1, 1, true)]
+    [InlineData(-1, 1, true)]
+    public void ACornerStopsAMotionAndItsMirrorInTheSameWay(int signX, int signZ, bool wholeVelocity)
+    {
+        using var scene = new CharacterScene(Small);
+        uint stone = scene.Voxels.State("stone");
+        scene.Voxels.Place([(scene.Voxels.Block(18, 0, 18), stone), (scene.Voxels.Block(18, 1, 18), stone)]);
+        var near = new Vector2(18.5f - (0.85f * signX), 18.5f - (0.84f * signZ));   // 5 and 4 cm before the corner: neither axis alone meets it
+        EntityId character = scene.AddCharacter(scene.Voxels.At(near.X, 0, near.Y));
+        EntityId mirror = scene.AddCharacter(scene.Voxels.At(near.Y, 0, near.X));
+        scene.Voxels.Tick();
+
+        Move(character, new Vector3(3 * signX, 0, 2 * signZ));
+        Move(mirror, new Vector3(2 * signZ, 0, 3 * signX));
+        scene.Voxels.Tick();
+
+        // The wider axis goes on, the other one stops at the block.
+        AssertMirrored(scene.Offset(character), scene.Offset(mirror), 1e-5f);
+        Assert.Equal(near.X + (0.1f * signX), scene.Offset(character).X, 3);
+        Assert.Equal(18.5f - (0.8f * signZ), scene.Offset(character).Z, 3);
+        AssertMirrored(scene.State(character).Velocity, scene.State(mirror).Velocity, 1e-5f);
+
+        scene.Voxels.Tick(20);
+        AssertMirrored(scene.Offset(character), scene.Offset(mirror), 1e-4f);
+
+        void Move(EntityId entity, Vector3 velocity)
+        {
+            if (wholeVelocity)
+            {
+                scene.Drive(entity, velocity - Vector3.UnitY);
+            }
+            else
+            {
+                scene.Walk(entity, velocity);
+            }
+        }
+    }
+
+    [Fact]
+    public void AStepBesideACornerIsClimbedInTheSameWayByAMotionAndItsMirror()
+    {
+        using var scene = new CharacterScene(Small);
+        uint slab = scene.Voxels.State("slab");
+        uint stone = scene.Voxels.State("stone");
+        scene.Voxels.Place([.. Row(scene, 18, 0, slab, 12, 17), .. Column(scene, 18, 0, slab, 12, 17), .. Column(scene, 18, 0, stone, 18, 18), .. Column(scene, 18, 1, stone, 18, 18)]);
+        EntityId character = scene.AddCharacter(scene.Voxels.At(17.65, 0, 17.66));
+        EntityId mirror = scene.AddCharacter(scene.Voxels.At(17.66, 0, 17.65));
+        scene.Voxels.Tick();
+
+        scene.Walk(character, new Vector3(3, 0, 2));
+        scene.Walk(mirror, new Vector3(2, 0, 3));
+        scene.Voxels.Tick();
+
+        Assert.Equal(0.5f, scene.Offset(character).Y, 3);
+        Assert.Equal(17.75f, scene.Offset(character).X, 3);
+        Assert.Equal(17.7f, scene.Offset(character).Z, 3);
+        AssertMirrored(scene.Offset(character), scene.Offset(mirror), 1e-5f);
+    }
+
+    [Fact]
+    public void ACornerOfATurnedGridStopsAMotionAndItsMirrorInTheSameWay()
+    {
+        using var scene = new CharacterScene(Small);
+        Quaternion turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, 1.2f);   // the wider axis of the grid is not the wider one of the world
+        Grid grid = scene.Platform(scene.Voxels.At(16, 4, 16), turn);
+        for (int y = 1; y <= 2; y++)
+        {
+            var block = new BlockCoordinate(2, y, 2);
+            grid.Storage.GetOrCreateChunk(VoxelCoordinates.ToChunk(block)).Palette.Set(VoxelCoordinates.ToIndex(block), scene.Voxels.State("stone"));
+        }
+
+        EntityId character = scene.AddCharacter(grid.Transform.TransformPoint(new Vector3(1.65f, 1.01f, 1.66f)));
+        EntityId mirror = scene.AddCharacter(grid.Transform.TransformPoint(new Vector3(1.66f, 1.01f, 1.65f)));
+        scene.Voxels.Tick(10);
+        Assert.Equal(grid.Entity, scene.State(character).Support);
+        Assert.Equal(grid.Entity, scene.State(mirror).Support);
+
+        scene.Walk(character, Vector3.Transform(new Vector3(3, 0, 2), turn));
+        scene.Walk(mirror, Vector3.Transform(new Vector3(2, 0, 3), turn));
+        scene.Voxels.Tick();
+
+        Assert.Equal(1.75f, scene.Local(character).X, 3);
+        Assert.Equal(1.7f, scene.Local(character).Z, 3);
+        AssertMirrored(scene.Local(character), scene.Local(mirror), 1e-4f);
+    }
+
+    [Fact]
+    public void AMotionAsWideAlongBothAxesGoesOnAlongX()
+    {
+        using var scene = new CharacterScene(Small);
+        uint stone = scene.Voxels.State("stone");
+        scene.Voxels.Place([(scene.Voxels.Block(18, 0, 18), stone), (scene.Voxels.Block(18, 1, 18), stone)]);
+        EntityId character = scene.AddCharacter(scene.Voxels.At(17.65, 0, 17.65));
+        scene.Voxels.Tick();
+
+        scene.Walk(character, new Vector3(3, 0, 3));
+        scene.Voxels.Tick();
+
+        Assert.Equal(17.75f, scene.Offset(character).X, 3);
+        Assert.Equal(17.7f, scene.Offset(character).Z, 3);
+    }
+
     [Fact]
     public void ACharacterGoesInAndOutOfAnInnerCornerWithoutCatching()
     {
@@ -849,6 +956,10 @@ public sealed class CharacterTests(ITestOutputHelper output)
     /// <summary>A rotation about the vertical, then a tilt about the Z axis of the grid.</summary>
     private static Quaternion Tilt(float turn, float tilt) =>
         Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn) * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, tilt);
+
+    /// <summary>Checks that two vectors are the same once X and Z are exchanged.</summary>
+    private static void AssertMirrored(Vector3 vector, Vector3 mirror, float tolerance) =>
+        Assert.True(Vector3.Distance(vector, new Vector3(mirror.Z, mirror.Y, mirror.X)) <= tolerance, $"{vector} and {mirror} are not mirrored.");
 
     /// <summary>Checks that a character stands on a grid, its feet at a height of that grid.</summary>
     private static void AssertStandsOn(CharacterScene scene, EntityId character, Grid grid, float height)
