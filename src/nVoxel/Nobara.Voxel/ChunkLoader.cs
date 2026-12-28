@@ -50,6 +50,9 @@ internal sealed class ChunkEntry
     public bool IsRequested;
     public bool HoldsLinks;
 
+    // Whether the chunk waits for its blocks to be read, to hold its links.
+    public bool AwaitsLinks;
+
     // A chunk in memory asked of the providers again (IChunkLoading.Reload).
     public bool Reload;
 
@@ -129,6 +132,9 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
     private readonly List<VoxelBlockChange> _changes = [];
     private readonly uint[] _previous = new uint[Chunk.Volume];
     private readonly List<ChunkEntry> _candidates = [];
+
+    // The loaded chunks that a ticket took since the loader last ran: their blocks are not read yet.
+    private readonly List<ChunkEntry> _linking = [];
     private readonly List<ChunkProviderHandle> _providers = [];
     private readonly List<ChunkResidencySubscription> _subscriptions = [];
     // A set: a module may hold thousands of tickets of one chunk, and removes them one by one.
@@ -419,6 +425,7 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
         entry.Chunk = chunk;
         _heightMaps.OnLoaded(grid, chunk);
         Refresh(entry);
+        HoldLinks();
         Raise(new ChunkResidencyChange(ChunkResidencyKind.Loaded, grid, chunk.Coordinate));
     }
 
@@ -481,6 +488,7 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
             _heightMaps.OnLoaded(grid, chunk, slot.Prepared);
             notify(grid, chunk, new LoadedChanges(slot.Prepared, content.StateArray));
             Refresh(entry);
+            HoldLinks();
             if (entry.Total == 0) MarkCandidate(entry);
             Raise(new ChunkResidencyChange(ChunkResidencyKind.Loaded, grid, entry.Coordinate));
         }
@@ -512,6 +520,7 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
         _heightMaps.OnApplied(grid, chunk, changes);
         notify(grid, chunk, new LoadedChanges(changes));
         Refresh(entry);
+        HoldLinks();
         if (entry.Reload && !entry.IsRequested && entry.WaitingFor is null)
         {
             // Asked again while it was produced: the newer content follows.
@@ -554,12 +563,14 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
         if (_sessions.State is not (SessionState.Starting or SessionState.Active)) return;
 
         // Loading allocates (chunks, entries, notifications); a world that loads nothing does not reach it.
-        if (_inFlight.Count > 0 || _ready.Count > 0 || _candidates.Count > 0 || _requestCount > 0 || _loadingTask is not null) _loadCallback();
+        if (_linking.Count > 0 || _inFlight.Count > 0 || _ready.Count > 0 || _candidates.Count > 0 || _requestCount > 0 || _loadingTask is not null) _loadCallback();
         ApplyFreezePolicy();
     }
 
     private void Load()
     {
+        // First, so that no linked chunk leaves memory before it is held.
+        HoldLinks();
         CollectProductions();
         SubmitReady();
         Unload();
@@ -642,10 +653,12 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
         _ready.Clear();
         foreach ((ChunkEntry entry, RequestKey _) in _requests.UnorderedItems) entry.IsRequested = false;
         foreach (ChunkEntry entry in _candidates) entry.IsCandidate = false;
+        foreach (ChunkEntry entry in _linking) entry.AwaitsLinks = false;
         foreach (ChunkEntry entry in _active) entry.ActiveIndex = -1;
         _requests.Clear();
         _requestCount = 0;
         _candidates.Clear();
+        _linking.Clear();
         _active.Clear();
         _activeByDimension.Clear();
         foreach (LoadingRegistration ticket in _tickets) ticket.IsDetached = true;
@@ -791,8 +804,9 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
 
         bool resident = entry.State == ChunkLoadState.Loaded;
         SetActive(entry, resident && (entry.Active > 0 || entry.Reduced > 0));
-        bool hold = resident && usesTickets && entry.Tickets > 0;
-        if (hold != entry.HoldsLinks) SetLinks(entry, hold);
+        bool hold = ShouldHoldLinks(entry);
+        if (!hold && entry.HoldsLinks) SetLinks(entry, false);
+        else if (hold && !entry.HoldsLinks) AwaitLinks(entry);
         if (entry.IsRequested && !RequestKey.Of(entry).SamePlace(entry.Queued)) Enqueue(entry);
         if (!resident && entry.Total == 0 && entry.Slot is null) Forget(entry);
     }
@@ -879,6 +893,30 @@ internal sealed class ChunkLoader : IChunkLoading, IChunkResidencyObserver, IVox
         _active.RemoveAt(last);
         entry.ActiveIndex = -1;
         _activeByDimension[dimension] = _activeByDimension.GetValueOrDefault(dimension) - 1;
+    }
+
+    private static bool ShouldHoldLinks(ChunkEntry entry) =>
+        entry.State == ChunkLoadState.Loaded && entry.Grid.Residency == GridResidency.Tickets && entry.Tickets > 0;
+
+    // A ticket may change in any tick system, and few of them declare that they read the chunks: the blocks are read later, by the loader.
+    private void AwaitLinks(ChunkEntry entry)
+    {
+        if (entry.AwaitsLinks) return;
+        entry.AwaitsLinks = true;
+        _linking.Add(entry);
+    }
+
+    // Reads the blocks: called only where the loader or the batches write the chunks.
+    private void HoldLinks()
+    {
+        for (int i = 0; i < _linking.Count; i++)
+        {
+            ChunkEntry entry = _linking[i];
+            entry.AwaitsLinks = false;
+            if (!entry.HoldsLinks && ShouldHoldLinks(entry)) SetLinks(entry, true);
+        }
+
+        _linking.Clear();
     }
 
     // Linked tickets: a multi-block whose origin is in a chunk held by a ticket holds the other chunks of its footprint, loaded only.

@@ -766,7 +766,7 @@ nVoxel:
 - A terrain grid loads its chunks through tickets (`GridResidency.Tickets`): a chunk outside every ticket is not loaded, and queries report it as such, never as air. Other grids keep every chunk they have written (`GridResidency.Kept`), and an absent chunk is air. `GridOptions.Residency` chooses otherwise.
 - A grid created with a `GridContent` has every chunk before anything hears of it: the notifications of its blocks, whose cause is `BlockCause.Generation`, and the `Loaded` residency changes follow. `Chunk.IsEmpty` tells which chunks need not be kept: an absent one reads the same.
 - `IChunkProvider.Produce` and `IChunkContentProvider.Produce` run in a background job and are checked as hot path code: they read nothing that the loop thread changes and do not allocate. A chunk that no provider accepts is air.
-- Linked tickets keep a multi-block whole: while the chunk of its origin is held by a ticket, the other chunks of its footprint are held loaded. A chunk held only by a linked ticket does not hold others.
+- Linked tickets keep a multi-block whole: while the chunk of its origin is held by a ticket, the other chunks of its footprint are held loaded. A ticket that takes a chunk already in memory holds them when the loader next runs: a ticket may be created, moved, or removed from a tick system that does not declare `ChunkAccess`. A chunk held only by a linked ticket does not hold others.
 - A tick allocates nothing once the chunks are loaded; loading and unloading do.
 
 nVoxel.Renderer:
