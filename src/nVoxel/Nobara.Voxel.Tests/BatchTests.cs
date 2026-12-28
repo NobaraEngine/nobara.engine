@@ -529,6 +529,27 @@ public sealed class BatchTests : IDisposable
     }
 
     [Fact]
+    public void AMergeWhoseAbsorbedGridIsDestroyedBeforeTheTickCompletes()
+    {
+        _harness.OwnerResources = Bundle("<Block><Name>Cube</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>");
+        using Engine engine = _harness.Start();
+        _harness.Tick(engine, 2);
+        Probe probe = _harness.Owner;
+        uint cube = probe.Blocks.Get("block:example.batches.cube").DefaultState;
+        Grid target = probe.CreatedGrids[0];
+        Grid absorbed = probe.CreatedGrids[1];
+        probe.Batches.Place(absorbed, BlockActor.OfCommand("test"), BlockCause.Hand, [new BlockPlacement(new BlockCoordinate(0, 0, 0), cube)]);
+        _harness.Tick(engine);
+
+        probe.Worlds.Merge(probe.Context, target, absorbed, 0, new BlockCoordinate(2, 0, 0));
+        probe.Worlds.Destroy(probe.Context, absorbed);
+        _harness.Tick(engine);
+
+        Assert.Equal(cube, target.GetBlock(new BlockCoordinate(2, 0, 0)));
+        Assert.DoesNotContain(absorbed, probe.Worlds.Grids);
+    }
+
+    [Fact]
     public void ABatchForAnIdentifierThatNoGridHadIsAnError()
     {
         _harness.OwnerResources = Bundle("<Block><Name>Cube</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>");
@@ -540,6 +561,26 @@ public sealed class BatchTests : IDisposable
 
         EngineStopException error = Assert.Throws<EngineStopException>(() => _harness.Tick(engine));
         Assert.Contains("identifier 1000000 is unknown", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMergeWhoseTargetIsDestroyedBeforeTheTickStillTakesTheAbsorbedGrid()
+    {
+        _harness.OwnerResources = Bundle("<Block><Name>Cube</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>");
+        using Engine engine = _harness.Start();
+        _harness.Tick(engine, 2);
+        Probe probe = _harness.Owner;
+        uint cube = probe.Blocks.Get("block:example.batches.cube").DefaultState;
+        Grid target = probe.CreatedGrids[0];
+        Grid absorbed = probe.CreatedGrids[1];
+        probe.Batches.Place(absorbed, BlockActor.OfCommand("test"), BlockCause.Hand, [new BlockPlacement(new BlockCoordinate(0, 0, 0), cube)]);
+        _harness.Tick(engine);
+
+        probe.Worlds.Merge(probe.Context, target, absorbed, 0, new BlockCoordinate(2, 0, 0));
+        probe.Worlds.Destroy(probe.Context, target);
+        _harness.Tick(engine);
+
+        Assert.True(absorbed.IsDestroyed);
     }
 
     private static byte[] Bundle(string body)

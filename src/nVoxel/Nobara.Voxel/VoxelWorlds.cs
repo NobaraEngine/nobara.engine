@@ -321,7 +321,11 @@ internal sealed class VoxelWorlds : IVoxelWorlds, IDisposable
 
         _batches!.SubmitTechnical(targetBatch);
         VoxelBatchHandle removal = _batches.SubmitTechnical(sourceBatch);
-        removal.CompletedCallback = () => Destroy(owner, absorbed);
+        removal.CompletedCallback = () =>
+        {
+            // Its owner may have destroyed it while the batches waited.
+            if (!absorbed.IsDestroyed) Destroy(owner, absorbed);
+        };
     }
 
     public void Dispose()
