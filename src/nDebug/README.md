@@ -179,7 +179,7 @@ check the isolation class.
 
 | Kind | Shows | Cursor |
 | --- | --- | --- |
-| `DebugWindowKind.Tool` | While the tools are open, if the tools are available. The menu bar of the tools lists it and opens it again after its close button closed it. | Shown while the tools are open. |
+| `DebugWindowKind.Tool` | While the tools are open, if the tools are available. The menu bar of the tools lists it and opens it again after its close button closed it; two windows with the same title show the identifier of their module. | Shown while the tools are open. |
 | `DebugWindowKind.Screen` | Whenever it is open, tools available or not. | Shown while it is open. |
 
 The action `inputaction:nobara.debug.toggle`, on F1 by default, opens and
