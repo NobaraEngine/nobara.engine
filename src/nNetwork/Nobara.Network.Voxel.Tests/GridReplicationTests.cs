@@ -313,6 +313,49 @@ public sealed class GridReplicationTests
         Assert.True(streamer == 0 && allocated == 0, $"streamer {streamer}, grids {allocated}");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_blocks_and_the_end_of_a_grid_can_reach_a_client_before_the_same_tick(bool destroyed)
+    {
+        using var pair = new StreamPair();
+        StreamEngine client = Ready(pair);
+        World server = pair.Server.World;
+        Grid grid = server.Worlds.CreateGrid(server.Context, DimensionId.Default, new GridOptions { Bounds = new GridBounds(default, new BlockCoordinate(31, 31, 31)), Transform = At(Origin) });
+        Place(server, grid, new BlockCoordinate(1, 1, 1));
+        Grid copy = WaitForGrid(pair, client, g => g.GetBlock(new BlockCoordinate(1, 1, 1)) != 0);
+
+        // The client stands still while the server changes the grid, then destroys it or takes it out of the area.
+        Place(server, grid, new BlockCoordinate(5, 6, 7));
+        ServerFrames(pair, 5);
+        if (destroyed)
+        {
+            server.Worlds.Destroy(server.Context, grid);
+        }
+        else
+        {
+            Move(server, grid, At(Origin.Offset(new Vector3(2000, 0, 0))));
+        }
+
+        ServerFrames(pair, 5);
+        client.World.Received.Diffs.Clear();
+        client.Frame();
+
+        // Both came in one frame of the client, which goes on.
+        Assert.Single(client.World.Received.Diffs);
+        Assert.True(copy.IsDestroyed);
+        pair.Frame();
+        Assert.Empty(ClientGrids(client));
+    }
+
+    private static void ServerFrames(StreamPair pair, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            pair.Server.Frame();
+        }
+    }
+
     private static StreamEngine Ready(StreamPair pair)
     {
         StreamEngine client = pair.Connect();
