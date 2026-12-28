@@ -472,6 +472,76 @@ public sealed class BatchTests : IDisposable
         Assert.Equal(cube, probe.CreatedGrids[0].GetBlock(position));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ABatchIgnoresTheBlocksOfAGridDestroyedBeforeTheTick(bool technical)
+    {
+        var placed = new List<BlockPosition>();
+        _harness.OwnerResources = Bundle("<Block><Name>Cube</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>");
+        _harness.ConfigureOwner = probe => probe.Hooks.Subscribe(probe.Context, probe.Hooks.Placing, probe.Blocks.Get("block:example.batches.cube"), new RemovingFirst(placed));
+        using Engine engine = _harness.Start();
+        _harness.Tick(engine, 2);
+        Probe probe = _harness.Owner;
+        uint cube = probe.Blocks.Get("block:example.batches.cube").DefaultState;
+        Grid kept = probe.CreatedGrids[0];
+        Grid gone = probe.CreatedGrids[1];
+        var batch = new BlockBatch(3) { Cause = BlockCause.Hand };
+        batch.Add(new BlockChange(new BlockPosition(gone.Identifier, 0, 0, 0), 0, cube));
+        batch.Add(new BlockChange(new BlockPosition(kept.Identifier, 0, 0, 0), 0, cube));
+        batch.Add(new BlockChange(new BlockPosition(kept.Identifier, 1, 0, 0), 0, cube));
+        VoxelBatchHandle handle = technical ? probe.Batches.SubmitTechnical(batch) : probe.Batches.Submit(batch);
+        probe.Worlds.Destroy(probe.Context, gone);
+        _harness.Tick(engine);
+
+        // The hook sees the blocks of the grid that is left, and the handle tells the one it removed.
+        Assert.True(handle.IsCompleted);
+        Assert.Equal(cube, kept.GetBlock(new BlockCoordinate(1, 0, 0)));
+        Assert.Equal(technical ? cube : 0u, kept.GetBlock(new BlockCoordinate(0, 0, 0)));
+        Assert.Equal(technical ? 0 : 2, placed.Count);
+        Assert.All(placed, position => Assert.Equal(kept.Identifier, position.Grid));
+        Assert.Equal((2, technical ? 2 : 1), (handle.Batch.Count, handle.Batch.RemainingCount));
+    }
+
+    [Fact]
+    public void ABatchWhoseOnlyGridIsDestroyedCompletesWithoutItsHooks()
+    {
+        var calls = new List<string>();
+        _harness.OwnerResources = Bundle("<Block><Name>Cube</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>");
+        _harness.ConfigureOwner = probe =>
+        {
+            BlockType type = probe.Blocks.Get("block:example.batches.cube");
+            probe.Hooks.Subscribe(probe.Context, probe.Hooks.Placing, type, new BatchRecorder(calls, "placing"));
+            probe.Hooks.Subscribe(probe.Context, probe.Hooks.Placed, type, new BatchRecorder(calls, "placed"));
+        };
+        using Engine engine = _harness.Start();
+        _harness.Tick(engine, 2);
+        Probe probe = _harness.Owner;
+        uint cube = probe.Blocks.Get("block:example.batches.cube").DefaultState;
+        Grid gone = probe.CreatedGrids[1];
+        VoxelBatchHandle handle = probe.Batches.Place(gone, BlockActor.OfCommand("test"), BlockCause.Hand, [new BlockPlacement(new BlockCoordinate(0, 0, 0), cube)]);
+        probe.Worlds.Destroy(probe.Context, gone);
+        _harness.Tick(engine);
+
+        Assert.True(handle.IsCompleted);
+        Assert.False(handle.IsCancelled);
+        Assert.Empty(calls);
+    }
+
+    [Fact]
+    public void ABatchForAnIdentifierThatNoGridHadIsAnError()
+    {
+        _harness.OwnerResources = Bundle("<Block><Name>Cube</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>");
+        using Engine engine = _harness.Start();
+        _harness.Tick(engine, 2);
+        var batch = new BlockBatch(1) { Cause = BlockCause.Hand };
+        batch.Add(new BlockChange(new BlockPosition(1_000_000, 0, 0, 0), 0, _harness.Owner.Blocks.Get("block:example.batches.cube").DefaultState));
+        _harness.Owner.Batches.SubmitTechnical(batch);
+
+        EngineStopException error = Assert.Throws<EngineStopException>(() => _harness.Tick(engine));
+        Assert.Contains("identifier 1000000 is unknown", error.Message, StringComparison.Ordinal);
+    }
+
     private static byte[] Bundle(string body)
     {
         string root = Path.Combine(Path.GetTempPath(), "nobara-batch-tests", Guid.NewGuid().ToString("N"));
@@ -499,6 +569,15 @@ public sealed class BatchTests : IDisposable
     private sealed class BatchRecorder(List<string> calls, string name) : IBlockBatchHandler
     {
         public void Handle(BlockBatchView batch) => calls.Add(name);
+    }
+
+    private sealed class RemovingFirst(List<BlockPosition> seen) : IBlockBatchHandler
+    {
+        public void Handle(BlockBatchView batch)
+        {
+            for (int i = 0; i < batch.Count; i++) seen.Add(batch[i].Position);
+            batch.Remove(0);
+        }
     }
 
     private sealed class CancellingBatch : IBlockBatchHandler

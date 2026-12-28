@@ -124,9 +124,14 @@ internal sealed class VoxelWorlds : IVoxelWorlds, IDisposable
 
     public bool TryGet(ulong identifier, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Grid? grid) => _byIdentifier.TryGetValue(identifier, out grid);
 
-    internal Grid Resolve(ulong identifier)
+    /// <summary>Tells whether the grid of an identifier was destroyed.</summary>
+    /// <exception cref="ArgumentException">No grid ever had the identifier.</exception>
+    internal bool IsDestroyed(ulong identifier)
     {
-        if (TryGet(identifier, out Grid? grid)) return grid;
+        if (_byIdentifier.ContainsKey(identifier)) return false;
+
+        // The identifiers come from a counter that never goes back: one below it was given.
+        if (identifier < (ulong)_nextHandle) return true;
         throw new ArgumentException($"The voxel grid identifier {identifier} is unknown.", nameof(identifier));
     }
 
