@@ -298,7 +298,11 @@ closest to where it was thrown.
 
 `IDebugDraw` draws lines, boxes, and spheres in the world, from any module,
 for a duration in seconds of real time, and at least once: a duration of 0
-draws the shape at the next frame only.
+draws the shape at the next frame only. To show a shape for as long as a
+debug window is open, request it with a duration of 0 each time the window is
+drawn: windows are drawn after the scene, so the shape shows one frame later.
+A frame that is not drawn, or whose pipeline has no point `BeforePostProcess`,
+keeps no shape past its duration, so that shapes do not pile up.
 
 ```csharp
 IDebugDraw debug = context.Resolve<IDebugDraw>();
