@@ -233,7 +233,7 @@ each context answers from its own layer, server or client.
 - Down a box, the immersed part is exact. Across, it is exact up to 4 cells on an axis; a
   larger box is read in 4 columns along it, so its cost stays bounded.
 - The current runs toward the lower cells, over the edge of a fall, and down inside a fall.
-  At its strongest, it is a quarter of the speed at which the fluid spreads: 1.5 blocks per
+  At its strongest, it is half of the speed at which the fluid spreads: 3 blocks per
   second for a viscosity of 5 at 30 ticks per second. It weakens where the surface slopes by
   less than an eighth of a block, and a surface that is flat to about a unit per cell has none.
 - Each column of a box has the current of its highest cell of fluid.

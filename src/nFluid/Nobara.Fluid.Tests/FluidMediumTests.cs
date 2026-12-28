@@ -19,8 +19,8 @@ public sealed class FluidMediumTests
     private const string Oil = "<Fluid><Name>Oil</Name><Content><Mode>Volume</Mode><Density>800</Density><Drag>4</Drag></Content></Fluid>";
     private const string Fluids = FluidHarness.Water + Oil;
 
-    /// <summary>A quarter of the 6 blocks per second at which a fluid of viscosity 5 spreads.</summary>
-    private const float Speed = 1.5f;
+    /// <summary>Half of the 6 blocks per second at which a fluid of viscosity 5 spreads.</summary>
+    private const float Speed = 3f;
 
     private static FluidWorld Start(BlockCoordinate origin = default, bool developmentMode = true) => new(Fluids, origin: origin, developmentMode: developmentMode, physics: true);
 

@@ -30,7 +30,7 @@ internal static class FluidMedium
     public const string ModuleId = "nobara.physics";
 
     /// <summary>The speed of a current at its strongest, as a share of the speed at which the fluid spreads over the cells.</summary>
-    public const float CurrentShare = 0.25f;
+    public const float CurrentShare = 0.5f;
 
     /// <summary>The slope, in blocks, up to which a fluid is still: a volume at rest keeps one unit between two cells.</summary>
     private const float StillSlope = 4f / FluidCell.Full;
