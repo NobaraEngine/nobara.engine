@@ -245,12 +245,14 @@ the backend.
   velocity the last collisions left, and keeps what else it needs in the
   [movement memory](glossary.md#movement-memory), so that a prediction can
   replay its rules.
-- **Axis by axis.** The box moves along the vertical, then along X, then
-  along Z, and each motion stops at the first box in its way. A wall stops
+- **Axis by axis.** The box moves along the vertical, then along X and Z,
+  and each motion stops at the first box in its way. A wall stops
   only the part of the motion that goes into it, so the character slides
-  along it; a step is climbed by trying the motion from a step higher. The
-  boxes are those of the voxel layer, so a slab or a model collides as it
-  does for bodies.
+  along it. The horizontal axis with the larger motion goes first: with a
+  fixed order, the same walk turned by a quarter turn could pass the corner
+  of a block on the other side. A step is climbed by trying the motion from a
+  step higher. The boxes are those of the voxel layer, so a slab or a model
+  collides as it does for bodies.
 - **Support grids.** A character on a moving ship should stay where it
   stands on the deck, whatever the ship does. When the character stands on a
   grid, nPhysics makes it a child of the grid entity, with the hierarchy of

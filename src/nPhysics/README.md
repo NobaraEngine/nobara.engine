@@ -652,10 +652,15 @@ world.Set(farmer, intent, new MovementIntent { Velocity = new Vector3(4.3f, 0, 0
   character, the prediction restores them with the rest of its state (see
   [Prediction of the player](#prediction-of-the-player)). Rules that write a
   whole new intent carry them over.
-- **Collision.** The box moves along the vertical, then X, then Z, and stops
+- **Collision.** The box moves along the vertical, then along the horizontal
+  axis with the larger wanted motion, then along the other one, and stops
   at each box it meets on the way: it slides along walls and out of inner
-  corners. It meets the collision boxes of the voxels of every grid, read as
-  the voxel layer reads them, and the static bodies, by the box that holds
+  corners, and passes a corner in the same way whatever the direction it
+  comes from. The axes are those of its frame, the one of its support grid if
+  it has one; when both motions are equal, X goes first. A step up uses the
+  same order; the push of a kinematic grid always moves along X, then Z. It
+  meets the collision boxes of the voxels of every grid, read as the voxel
+  layer reads them, and the static bodies, by the box that holds
   each shape or each child of a compound. A step no higher than `StepHeight`
   is walked up when the way ahead is blocked and the character stood on the
   ground.
