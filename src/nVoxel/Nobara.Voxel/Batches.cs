@@ -126,8 +126,13 @@ public sealed class VoxelBatchHandle
 {
     internal VoxelBatchHandle(BlockBatch batch) => Batch = batch;
 
-    /// <summary>Gets the nBlocks batch, including the final removals.</summary>
-    public BlockBatch Batch { get; }
+    /// <summary>
+    /// Gets the nBlocks batch, including the final removals. The blocks of a
+    /// grid destroyed before the batch applied are ignored: once it applied,
+    /// this is then a copy of the submitted batch without them, and only the
+    /// copy has what the hooks removed or cancelled.
+    /// </summary>
+    public BlockBatch Batch { get; internal set; }
 
     /// <summary>Gets whether the batch has been applied or cancelled. A batch that still waits when the world session ends is dropped, and never completes.</summary>
     public bool IsCompleted { get; internal set; }
@@ -756,6 +761,13 @@ internal sealed partial class VoxelBatches : IVoxelBatches, ITickSystem, IItemHa
             return;
         }
 
+        if (!batch.IsCancelled && WithoutDestroyedGrids(batch) is { } kept)
+        {
+            // The hooks remove blocks from the copy, and may cancel it: the handle tells what became of it.
+            batch = kept;
+            pending.Handle.Batch = kept;
+        }
+
         if (batch.IsCancelled || batch.RemainingCount == 0)
         {
             Complete(pending);
@@ -780,7 +792,7 @@ internal sealed partial class VoxelBatches : IVoxelBatches, ITickSystem, IItemHa
         {
             if (batch.IsRemoved(i)) continue;
             BlockChange change = changes[i];
-            Grid grid = worlds.Resolve(change.Position.Grid);
+            if (!worlds.TryGet(change.Position.Grid, out Grid? grid)) continue;
             BlockCoordinate position = new(change.Position.X, change.Position.Y, change.Position.Z);
             grid.Storage.Contains(position);
             ChunkCoordinate chunkCoordinate = VoxelCoordinates.ToChunk(position);
@@ -837,6 +849,35 @@ internal sealed partial class VoxelBatches : IVoxelBatches, ITickSystem, IItemHa
         }
 
         Complete(pending);
+    }
+
+    /// <summary>
+    /// Copies a batch without the blocks of the grids destroyed since it was
+    /// queued: a client that receives the blocks of a grid and its end
+    /// before the same tick has nothing left to change there.
+    /// </summary>
+    /// <returns>The copy, or <see langword="null"/> when every grid is still there.</returns>
+    private BlockBatch? WithoutDestroyedGrids(BlockBatch batch)
+    {
+        ReadOnlySpan<BlockChange> changes = batch.Changes;
+        int first = 0;
+        while (first < changes.Length)
+        {
+            // Most batches write in one grid: its identifier is looked up once.
+            ulong identifier = changes[first].Position.Grid;
+            if (worlds.IsDestroyed(identifier)) break;
+            do first++;
+            while (first < changes.Length && changes[first].Position.Grid == identifier);
+        }
+
+        if (first == changes.Length) return null;
+        var kept = new BlockBatch(changes.Length) { Actor = batch.Actor, Cause = batch.Cause, PreserveData = batch.PreserveData };
+        for (int i = 0; i < changes.Length; i++)
+        {
+            if (!batch.IsRemoved(i) && !worlds.IsDestroyed(changes[i].Position.Grid)) kept.Add(changes[i]);
+        }
+
+        return kept;
     }
 
     /// <summary>Notes, before the metadata of the changed cells is reset, the values of the channels whose writer asked for them.</summary>

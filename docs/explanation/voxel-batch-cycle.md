@@ -24,6 +24,12 @@ A batch that still waits when the world session ends is dropped, since the
 grids it would change go with the session: it runs no hook, and its handle
 never completes. The provisional changes are forgotten at the same time.
 
+A grid can also be destroyed while a batch waits: a client may receive the
+blocks of a grid and its end before the same tick. The batch ignores the
+blocks of that grid, which no hook sees, applies the others, and completes.
+A merge whose absorbed grid is destroyed meanwhile still fills its target; when
+the target is destroyed, the absorbed grid and its blocks go with it.
+
 On a client connected to a server, the actions on the grids the server
 decides do not follow these steps: they are sent to the server and shown
 ahead as provisional changes, without the action hooks; see [Provisional
