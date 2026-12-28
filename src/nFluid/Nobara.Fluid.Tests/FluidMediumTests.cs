@@ -212,6 +212,23 @@ public sealed class FluidMediumTests
         AssertClose(new Vector3(0, -Speed, 0), Box(world, new Vector3(20.5f, 3, 20.5f), new Vector3(0.4f, 1.5f, 0.4f))!.Value.Medium.Current);
     }
 
+    [Theory]
+    [InlineData("0")]
+    [InlineData("0.25")]
+    [InlineData("1.5")]
+    public void EachFluidHasTheCurrentThatItDeclares(string current)
+    {
+        string fluid = $"<Fluid><Name>River</Name><Content><Mode>Levels</Mode><Current>{current}</Current></Content></Fluid>";
+        using var world = new FluidWorld(fluid, physics: true);
+        world.Pour("river", 0, 5, 0);
+        world.Settle();
+
+        // 6 blocks per second, for a viscosity of 5 at 30 ticks per second.
+        float speed = 6 * float.Parse(current, System.Globalization.CultureInfo.InvariantCulture);
+        AssertClose(new Vector3(0, -speed, 0), Point(world, 0.5f, 3.5f, 0.5f)!.Value.Current);
+        AssertClose(new Vector3(speed, 0, 0), Point(world, 3.5f, 0.1f, 0.5f)!.Value.Current);
+    }
+
     [Fact]
     public void AFluidRunsOverTheEdgeOfAFallAndAVolumeFallsWhereItIsNotFull()
     {

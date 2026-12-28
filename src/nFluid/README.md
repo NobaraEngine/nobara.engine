@@ -116,7 +116,7 @@ answered the request of a block there.
 
 | Type | Use |
 | --- | --- |
-| `Fluid` | A fluid: mode, viscosity, flow distance, forming of sources, density, drag, appearance, and its resource. |
+| `Fluid` | A fluid: mode, viscosity, flow distance, forming of sources, density, drag, current, appearance, and its resource. |
 | `FluidReaction`, `FluidReactionResult` | A reaction: the fluid, what it touches, its conditions, its priority, and what both cells become. |
 | `FluidCell` | What a cell holds, in 16 bits: the fluid, an amount from 0 to 255, and whether it is a [source](../../docs/explanation/glossary.md#source) or part of a [reservoir](../../docs/explanation/glossary.md#reservoir). |
 | `FluidCapacity` | What a block leaves: the largest amount, and the openings of each face. |
@@ -233,9 +233,10 @@ each context answers from its own layer, server or client.
 - Down a box, the immersed part is exact. Across, it is exact up to 4 cells on an axis; a
   larger box is read in 4 columns along it, so its cost stays bounded.
 - The current runs toward the lower cells, over the edge of a fall, and down inside a fall.
-  At its strongest, it is half of the speed at which the fluid spreads: 3 blocks per
-  second for a viscosity of 5 at 30 ticks per second. It weakens where the surface slopes by
-  less than an eighth of a block, and a surface that is flat to about a unit per cell has none.
+  At its strongest, it is the `<Current>` of the fluid times the speed at which the fluid
+  spreads: by default a half, 3 blocks per second for a viscosity of 5 at 30 ticks per
+  second. It weakens where the surface slopes by less than an eighth of a block, and a
+  surface that is flat to about a unit per cell has none.
 - Each column of a box has the current of its highest cell of fluid.
 
 `IPhysicsSystem.TrySampleMedium` and `TrySampleMediumBox` give a module the same answers; the
@@ -415,7 +416,7 @@ that is received again while it is in memory is told as a whole.
 
 | Type | Prefix | Content |
 | --- | --- | --- |
-| [`Fluid`](../../docs/reference/formats/fluid.md) | `fluid:` | Mode, viscosity, flow distance, forming of sources, density, drag, and appearance. |
+| [`Fluid`](../../docs/reference/formats/fluid.md) | `fluid:` | Mode, viscosity, flow distance, forming of sources, density, drag, current, and appearance. |
 | [`FluidReaction`](../../docs/reference/formats/fluid-reaction.md) | `fluidreaction:` | A fluid, what it touches, conditions, priority, and what both cells become. |
 
 ## Constraints

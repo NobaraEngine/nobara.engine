@@ -27,6 +27,7 @@ internal static class FluidRules
     public const int DefaultFlowDistance = 7;
     public const float DefaultDensity = 1000;
     public const float DefaultDrag = 2;
+    public const float DefaultCurrent = 0.5f;
     public const float DefaultFogDistance = 16;
 
     public static void Check(Schemas.Fluid content, List<FluidRuleProblem> problems)
@@ -44,10 +45,8 @@ internal static class FluidRules
         CheckRange(content.HasViscosity, content.Viscosity, 1, 1200, "Viscosity", problems);
         CheckRange(content.HasFlowDistance, content.FlowDistance, 1, 64, "FlowDistance", problems);
         CheckPositive(content.HasDensity, content.Density, "Density", problems);
-        if (content.HasDrag && !(content.Drag >= 0 && float.IsFinite(content.Drag)))
-        {
-            problems.Add(new FluidRuleProblem(OutOfRange, "the value must be 0 or more", "Drag"));
-        }
+        CheckNotNegative(content.HasDrag, content.Drag, "Drag", problems);
+        CheckNotNegative(content.HasCurrent, content.Current, "Current", problems);
 
         if (content.Appearance is not { } appearance)
         {
@@ -76,6 +75,15 @@ internal static class FluidRules
         if (present && (value < minimum || value > maximum))
         {
             problems.Add(new FluidRuleProblem(OutOfRange, $"the value {value} is not from {minimum} to {maximum}", path));
+        }
+    }
+
+    // The schema declares this bound, and accepts what is not a number.
+    private static void CheckNotNegative(bool present, float value, string path, List<FluidRuleProblem> problems)
+    {
+        if (present && !(value >= 0 && float.IsFinite(value)))
+        {
+            problems.Add(new FluidRuleProblem(OutOfRange, "the value must be 0 or more", path));
         }
     }
 

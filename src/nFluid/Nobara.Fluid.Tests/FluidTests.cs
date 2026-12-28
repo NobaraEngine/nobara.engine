@@ -22,6 +22,7 @@ public sealed class FluidTests
     [InlineData("<Mode>Volume</Mode><FormsSources>true</FormsSources>", "NFLD002")]
     [InlineData("<Mode>Levels</Mode><Density>0</Density>", "NFLD003")]
     [InlineData("<Mode>Levels</Mode><Drag>-1</Drag>", "NRC310")]
+    [InlineData("<Mode>Levels</Mode><Current>-1</Current>", "NRC310")]
     [InlineData("<Mode>Levels</Mode><Appearance color=\"blue\"/>", "NFLD001")]
     [InlineData("<Mode>Levels</Mode><Appearance><Fog color=\"#12345\"/></Appearance>", "NFLD001")]
     [InlineData("<Mode>Levels</Mode><Appearance><Fog color=\"#123456\" distance=\"0\"/></Appearance>", "NFLD003")]
@@ -67,6 +68,16 @@ public sealed class FluidTests
         using FluidHarness harness = FluidHarness.Start(FluidHarness.Water + Tar + Mist);
 
         Assert.Equal((2f, 12.5f, 0f), (harness.Fluid("water").Drag, harness.Fluid("tar").Drag, harness.Fluid("mist").Drag));
+    }
+
+    [Fact]
+    public void AFluidWithoutACurrentTakesTheDefaultAndMayHaveNone()
+    {
+        const string River = "<Fluid><Name>River</Name><Content><Mode>Levels</Mode><Current>1.25</Current></Content></Fluid>";
+        const string Mist = "<Fluid><Name>Mist</Name><Content><Mode>Volume</Mode><Current>0</Current></Content></Fluid>";
+        using FluidHarness harness = FluidHarness.Start(FluidHarness.Water + River + Mist);
+
+        Assert.Equal((0.5f, 1.25f, 0f), (harness.Fluid("water").Current, harness.Fluid("river").Current, harness.Fluid("mist").Current));
     }
 
     [Fact]

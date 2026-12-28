@@ -71,6 +71,7 @@ public sealed class Fluid
         FormsSources = Mode == FluidMode.Levels && (!content.HasFormsSources || content.FormsSources);
         Density = content.HasDensity ? content.Density : FluidRules.DefaultDensity;
         Drag = content.HasDrag ? content.Drag : FluidRules.DefaultDrag;
+        Current = content.HasCurrent ? content.Current : FluidRules.DefaultCurrent;
         if (content.Appearance is not { } appearance)
         {
             return;
@@ -92,6 +93,7 @@ public sealed class Fluid
         FlowDistance = FluidRules.DefaultFlowDistance;
         Density = FluidRules.DefaultDensity;
         Drag = FluidRules.DefaultDrag;
+        Current = FluidRules.DefaultCurrent;
     }
 
     /// <summary>Gets the object identifier: <c>fluid:example.fluids.water</c>.</summary>
@@ -138,6 +140,13 @@ public sealed class Fluid
     /// fluid spreads over the cells.
     /// </summary>
     public float Drag { [HotPath] get; }
+
+    /// <summary>
+    /// Gets the speed of the current at its strongest, as a share of the speed
+    /// at which the fluid spreads over the cells, one block per
+    /// <see cref="Viscosity"/> ticks; 0 for a fluid that carries nothing.
+    /// </summary>
+    public float Current { [HotPath] get; }
 
     /// <summary>Gets the texture, such as <c>texture://Example/Textures/Water</c>, or <see langword="null"/>.</summary>
     public string? Texture { get; }

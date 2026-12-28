@@ -19,6 +19,7 @@ described in [the `.nof` reference](nof.md).
       <FormsSources>true</FormsSources>
       <Density>1000</Density>
       <Drag>2</Drag>
+      <Current>0.5</Current>
       <Appearance texture="texture:example.fluids.water" color="#3F76E4">
         <Fog color="#050533" distance="24"/>
       </Appearance>
@@ -38,6 +39,7 @@ described in [the `.nof` reference](nof.md).
 | `<FormsSources>` | Whether a cell between two sources becomes a source. For the mode `Levels` only. | `true` |
 | `<Density>` | The mass of a cubic meter, in kilograms, above 0. Where two fluids reach a cell with the same level, the denser one takes it. | 1000, the one of water. |
 | `<Drag>` | How fast the fluid takes what moves in it to its own velocity, per second, from 0: the rate for a body that is wholly immersed and as dense as the fluid. [nPhysics](../../../src/nFluid/README.md#bodies-in-a-fluid) applies it. It is not the `<Viscosity>`, which is how slowly the fluid spreads over the cells. | 2 |
+| `<Current>` | The speed of the current at its strongest, as a share of the speed at which the fluid spreads over the cells, from 0, which carries nothing: with 0.5 and a viscosity of 5, 3 blocks per second at 30 ticks per second. It changes neither how the fluid spreads nor how fast its texture runs. | 0.5 |
 | `<Appearance>` | What a renderer shows of the fluid. | None. |
 
 ### Mode
@@ -87,7 +89,7 @@ module is built, with the file, the line, and the column:
 
 | Code | Error |
 | --- | --- |
-| `NRC310` | A viscosity, a flow distance, a density, a drag, or a fog distance is out of its range. |
+| `NRC310` | A viscosity, a flow distance, a density, a drag, a current, or a fog distance is out of its range. |
 | `NFLD001` | A color is not written `#RRGGBB`. |
 | `NFLD002` | A fluid whose mode is not `Levels` has a flow distance, or tells whether it forms sources. |
 | `NFLD003` | A density or a fog distance is 0. |

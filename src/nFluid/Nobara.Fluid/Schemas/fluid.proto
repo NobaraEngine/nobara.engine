@@ -37,6 +37,10 @@ message Fluid {
   // How fast the fluid takes what moves in it to its own velocity, per second,
   // for a body as dense as the fluid; 2 when absent.
   optional float drag = 7 [(nobara.min) = 0];
+
+  // The speed of the current at its strongest, as a share of the speed at which
+  // the fluid spreads over the cells; 0.5 when absent, and 0 for no current.
+  optional float current = 8 [(nobara.min) = 0];
 }
 
 enum FluidMode {
