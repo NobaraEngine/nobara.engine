@@ -132,6 +132,151 @@ public sealed class FluidGeometryTests(ITestOutputHelper output)
         Assert.Equal(100 / 255f, Assert.Single(drawn.Surface[(4, 4)].Distinct()), Step);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ASmallFlowOfAVolumeFallsAsOneStreamAcrossChunks(int parity)
+    {
+        using var scene = new FluidScene();
+        Fluid oil = scene.Fluid("oil");
+
+        // Every other cell of the column is empty, as in a small flow that falls.
+        (int bottom, int top) = (20 + parity, 44 + parity);
+        for (int y = bottom; y <= top; y += 2) scene.Send((new(5, y, 5), new FluidCell(oil, 90)));
+        scene.Pour((new(20, 5, 20), new FluidCell(oil, 90)), (new(20, 8, 20), new FluidCell(oil, 90)));
+
+        Triangle[] all = [.. scene.Drawn(0, 0).Triangles, .. scene.Drawn(0, 1).Triangles];
+        Triangle[] stream = [.. all.Where(t => t.Corners.All(c => c.X <= 6))];
+        foreach (ChunkNormal side in Sides)
+        {
+            // Each cell shows its whole side: no height is missing between the ends.
+            Triangle[] faces = [.. stream.Where(t => t.Normal == side)];
+            for (int y = bottom; y < top; y++)
+            {
+                Assert.Equal(4, faces.Count(t => t.Corners.Min(c => c.Y) == y && t.Corners.Max(c => c.Y) == y + 1));
+            }
+
+            Assert.All(faces.Where(t => t.Corners.Max(c => c.Y) <= top), t => Assert.True(t.A.Flow > 0));
+        }
+
+        // Nothing closes the stream between its ends.
+        Assert.All(stream.Where(t => t.Normal == ChunkNormal.PositiveY).SelectMany(t => t.Corners), c => Assert.True(c.Y > top));
+        Assert.All(stream.Where(t => t.Normal == ChunkNormal.NegativeY).SelectMany(t => t.Corners), c => Assert.Equal(bottom, c.Y));
+
+        // Two pieces further apart are two pieces.
+        Assert.Equal(48, all.Count(t => t.Corners.All(c => c.X >= 20)));
+    }
+
+    [Theory]
+    [InlineData(10, 10)]
+    [InlineData(31, 12)]
+    [InlineData(10, 31)]
+    [InlineData(10, 32)]
+    public void AStreamLooksTheSameAtBothStepsOfItsEdge(int x, int y)
+    {
+        // The amounts of a steady flow: the edge gives 109 to the cell beside it, which falls at the next step.
+        (float X, float Y, float Z, ChunkNormal Normal)[] Shape(bool isGiven)
+        {
+            using var scene = new FluidScene();
+            Fluid oil = scene.Fluid("oil");
+            scene.Place("stone", new BlockCoordinate(x, y - 1, 5), new BlockCoordinate(x - 1, y - 1, 5));
+            for (int i = isGiven ? 0 : 1; i < 9; i += 2) scene.Send((new(x + 1, y - i, 5), new FluidCell(oil, 109)));
+            scene.Pour((new(x - 1, y, 5), new FluidCell(oil, 255)), (new(x, y, 5), new FluidCell(oil, isGiven ? 109 : 182)));
+
+            // Above the end of the stream, which moves.
+            Geometry[] chunks = [scene.Drawn(0, 0), scene.Drawn(1, 0), scene.Drawn(0, 1), scene.Drawn(1, 1)];
+            return [.. chunks.SelectMany(c => c.Triangles).Where(t => t.A.Texture == scene.Texture(oil.Texture!) && t.Corners.Min(c => c.Y) >= y - 6)
+                .SelectMany(t => t.Corners.Select(c => (c.X, c.Y, c.Z, t.Normal))).Distinct().OrderBy(c => c)];
+        }
+
+        Assert.NotEmpty(Shape(true));
+        Assert.Equal(Shape(true), Shape(false));
+    }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(-1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(0, -1)]
+    public void TheEdgeOfAStreamLooksTheSameWhereverTheChunksMeet(int dx, int dz)
+    {
+        // The edge is at a place along the way of the fluid: what is drawn from that place, above the end of the stream, which moves.
+        (float X, float Y, float Z, ChunkNormal Normal)[] Shape(int place, bool isGiven)
+        {
+            (int x, int z) = dx != 0 ? (place, 10) : (10, place);
+            using var scene = new FluidScene();
+            Fluid oil = scene.Fluid("oil");
+            scene.Place("stone", new BlockCoordinate(x, 9, z), new BlockCoordinate(x - dx, 9, z - dz));
+            for (int i = isGiven ? 0 : 1; i < 8; i += 2) scene.Send((new(x + dx, 10 - i, z + dz), new FluidCell(oil, 109)));
+            scene.Pour((new(x - dx, 10, z - dz), new FluidCell(oil, 255)), (new(x, 10, z), new FluidCell(oil, isGiven ? 109 : 182)));
+            return [.. new[] { scene.Drawn(), scene.Drawn(1), scene.Drawn(0, 0, 1) }.SelectMany(c => c.Triangles).Where(t => t.A.Texture == scene.Texture(oil.Texture!) && t.Corners.Min(c => c.Y) >= 6)
+                .SelectMany(t => t.Corners.Select(c => (c.X - x, c.Y, c.Z - z, t.Normal))).Distinct().OrderBy(c => c)];
+        }
+
+        (float X, float Y, float Z, ChunkNormal Normal)[] expected = Shape(10, true);
+        Assert.NotEmpty(expected);
+        for (int place = 29; place <= 34; place++)
+        {
+            Assert.Equal(expected, Shape(place, true));
+            Assert.Equal(expected, Shape(place, false));
+        }
+    }
+
+    [Theory]
+    [InlineData(5, 30, 5, 5, 32, 5)]
+    [InlineData(5, 34, 5, 5, 31, 5)]
+    [InlineData(30, 5, 5, 32, 5, 5)]
+    [InlineData(33, 5, 5, 31, 5, 5)]
+    [InlineData(5, 5, 30, 5, 5, 32)]
+    [InlineData(5, 5, 33, 5, 5, 31)]
+    public void AChunkIsMeshedAgainWhenACellThatItReadsPastItsBorderChanges(int x, int y, int z, int otherX, int otherY, int otherZ)
+    {
+        using var scene = new FluidScene();
+        var cell = new FluidCell(scene.Fluid("oil"), 90);
+        scene.Pour((new(otherX, otherY, otherZ), cell));
+        int before = scene.Remeshes;
+
+        scene.Pour((new(x, y, z), cell));
+
+        Assert.Equal(before + 2, scene.Remeshes);
+    }
+
+    [Fact]
+    public void AStreamThatLandsInAPoolLooksTheSameAtBothStepsAndAtEveryHeightOfAChunk()
+    {
+        // From its edge down to a pool whose surface is at a height: what is drawn, from that height.
+        static (float X, float Y, float Z, ChunkNormal Normal)[] Shape(int y, bool isGiven)
+        {
+            using var scene = new FluidScene();
+            Fluid oil = scene.Fluid("oil");
+            scene.Place("stone", new BlockCoordinate(10, y + 7, 5));
+            scene.Send((new(10, y + 8, 5), new FluidCell(oil, isGiven ? 109 : 182)));
+            for (int i = isGiven ? 8 : 7; i > 0; i -= 2) scene.Send((new(11, y + i, 5), new FluidCell(oil, 109)));
+            scene.Pour([.. Box(9, y - 1, 3, 5, 1, 5, new FluidCell(oil, 255)), .. Box(9, y, 3, 5, 1, 5, new FluidCell(oil, 200))]);
+            return [.. new[] { scene.Drawn(0, 0), scene.Drawn(0, 1) }.SelectMany(c => c.Triangles).Where(t => t.A.Texture == scene.Texture(oil.Texture!))
+                .SelectMany(t => t.Corners.Select(c => (c.X, MathF.Round((c.Y - y) * 1024), c.Z, t.Normal))).Distinct().OrderBy(c => c)];
+        }
+
+        (float X, float Y, float Z, ChunkNormal Normal)[] expected = Shape(10, true);
+        Assert.NotEmpty(expected);
+        for (int y = 21; y <= 35; y++)
+        {
+            Assert.Equal(expected, Shape(y, true));
+            Assert.Equal(expected, Shape(y, false));
+        }
+    }
+
+    [Fact]
+    public void AStreamStopsAtABlockAndTheFluidsOfLevelsKeepTheirGaps()
+    {
+        using var scene = new FluidScene();
+        scene.Place("glass", new BlockCoordinate(5, 6, 5));
+        scene.Pour([.. new[] { (5, "oil"), (9, "water") }.SelectMany(c => new[] { 5, 7 }.Select(y => (new BlockCoordinate(c.Item1, y, 5), new FluidCell(scene.Fluid(c.Item2), 90))))]);
+
+        Assert.DoesNotContain(scene.Drawn().Triangles, t => t.A.Texture == scene.Texture("texture://Example/World/Glass") && t.A.Flow > 0);
+        Assert.DoesNotContain(scene.Drawn().Triangles, t => t.Corners.All(c => c.X is >= 9 and <= 10) && t.Corners.Min(c => c.Y) >= 6 && t.Corners.Max(c => c.Y) <= 7 && t.Corners.Min(c => c.Y) != t.Corners.Max(c => c.Y));
+    }
+
     [Fact]
     public void WaterAtRestIsStillUnderWaterAndTheOneOfAVolumeToo()
     {
@@ -358,6 +503,11 @@ public sealed class FluidGeometryTests(ITestOutputHelper output)
         (Grid terrain, DenseChannelDefinition channel) = (scene.Harness.Terrain, scene.Layer.Channel);
         (long allocated, double time) = Time(() => ChunkRemesher.CopyChannel(terrain, default, channel, values));
         output.WriteLine($"The copy of the layer of a chunk and of its border, on the loop thread: {time:F3} ms.");
+        Assert.Equal(0, allocated);
+
+        var work = new LayerWork(scene.Harness.Remesher.Layers.Single());
+        (allocated, time) = Time(() => work.Mesher.TryFreeze(terrain, default));
+        output.WriteLine($"The copy of what is around it, for the streams of a volume, on the loop thread: {time:F3} ms.");
         Assert.Equal(0, allocated);
         Assert.Equal(cell.Raw, values[LayerMeshContext.IndexOf(-1, 5, 32)]);
         Assert.Equal(0u, values[LayerMeshContext.IndexOf(5, -1, 5)]);

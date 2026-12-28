@@ -87,6 +87,13 @@ public sealed class FluidRendererModule : IModule
             (minZ, maxZ) = (Math.Min(minZ, z), Math.Max(maxZ, z));
         }
 
+        // The chunks around read further than their border, to tell a stream that falls through.
+        if (_mesher!.Visuals.HasVolumes)
+        {
+            (minX, minY, minZ) = (minX == 1 ? 0 : minX, minY <= 2 ? 0 : minY, minZ == 1 ? 0 : minZ);
+            (maxX, maxY, maxZ) = (maxX == 30 ? 31 : maxX, maxY == 30 ? 31 : maxY, maxZ == 30 ? 31 : maxZ);
+        }
+
         if (minX <= maxX) _registration!.MarkChanged(changes.Grid, changes.Chunk.Coordinate, new LocalBlockCoordinate(minX, minY, minZ), new LocalBlockCoordinate(maxX, maxY, maxZ));
     }
 }

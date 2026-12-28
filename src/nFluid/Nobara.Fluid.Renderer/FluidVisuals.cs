@@ -23,6 +23,9 @@ internal sealed class FluidVisuals(FluidVisual[] fluids, byte[]? biomeTints)
     /// <summary>Gets whether a color depends on the biome.</summary>
     public bool HasBiomeTints { [HotPath] get => biomeTints is not null; }
 
+    /// <summary>Gets whether a fluid has the mode <see cref="FluidMode.Volume"/>.</summary>
+    public bool HasVolumes { [HotPath] get; } = Array.Exists(fluids, static f => !f.FallsFromSources);
+
     /// <summary>Gets the visual of a fluid.</summary>
     [HotPath]
     public ref readonly FluidVisual Get(int fluid) => ref fluids[(uint)fluid < (uint)fluids.Length ? fluid : 0];

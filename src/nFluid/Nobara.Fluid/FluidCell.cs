@@ -64,7 +64,7 @@ public readonly struct FluidCell : IEquatable<FluidCell>
     public bool IsReservoir { [HotPath] get => (_value & ReservoirBit) != 0; }
 
     /// <summary>Gets the value of the cell in the channel of the fluid layer.</summary>
-    internal uint Raw { [HotPath] get => _value; }
+    public uint Raw { [HotPath] get => _value; }
 
     /// <summary>Compares two cells.</summary>
     /// <param name="left">A cell.</param>
