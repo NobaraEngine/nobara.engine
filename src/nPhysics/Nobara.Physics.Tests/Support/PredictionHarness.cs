@@ -579,6 +579,32 @@ internal sealed class PredictionGame(PredictionEngine engine) : IModule
         return grid;
     }
 
+    /// <summary>
+    /// On a server: places four pillars, higher than a jump, in a pen from 3
+    /// to 12 along X and Z. The pen keeps the player in the chunk at the
+    /// origin: the small area the server simulates leaves out the chunks
+    /// across its corners, where the player would freeze.
+    /// </summary>
+    public void Pillars()
+    {
+        Assert.True(Voxels.TryGetTerrain(DimensionId.Default, out Grid? terrain));
+        var blocks = new List<BlockPlacement>();
+        for (int z = 2; z <= GroundTerrain.WallX; z++)
+        {
+            for (int x = 2; x <= GroundTerrain.WallX; x++)
+            {
+                bool pen = x is 2 or GroundTerrain.WallX || z is 2 or GroundTerrain.WallX;
+                bool pillar = x is 5 or 8 && z is 5 or 8;
+                for (int y = x == GroundTerrain.WallX ? 2 : 0; y < 3 && (pen || pillar); y++)   // the wall of the terrain holds the first two
+                {
+                    blocks.Add(new BlockPlacement(new BlockCoordinate(x, y, z), Stone));
+                }
+            }
+        }
+
+        Batches.Place(terrain!, BlockActor.OfCommand("test"), BlockCause.Hand, [.. blocks]);
+    }
+
     /// <summary>On a server: makes an entity for a player that has none.</summary>
     private void ServerTick(in TickTime time)
     {

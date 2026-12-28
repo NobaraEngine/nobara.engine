@@ -94,6 +94,43 @@ public sealed class PredictionTests(ITestOutputHelper output)
         AssertTogether(pair);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void A_player_slides_around_the_corners_of_pillars_without_a_correction(bool jumps, bool diagonal)
+    {
+        using PredictionPair pair = Ready(WorldPosition.FromBlocks(7, 0, 7));
+        pair.Server.Game.Pillars();
+        pair.Frames(30);
+        long corrections = pair.Prediction.Corrections;
+
+        // Each heading is held for two thirds of a second, then its opposite: the player meets the corners from every side.
+        float[] headings = diagonal ? [44, 44.5f, 45, 45.5f, 46, 134, 134.5f, 135, 135.5f, 136] : [10, 25, 35, 55, 65, 80, 100, 125, 145, 170];
+        int sliding = 0;
+        foreach (float heading in headings)
+        {
+            (float sin, float cos) = MathF.SinCos(heading * MathF.PI / 180);
+            for (int i = 0; i < 80; i++)
+            {
+                float way = i < 40 ? 1 : -1;
+                pair.Client.Game.Input = new Walk { X = way * cos, Z = way * sin, Jump = jumps && i % 20 < 4 };
+                pair.Frame();
+                Vector3 velocity = State(pair.Client).Velocity;
+                sliding += (velocity.X == 0) != (velocity.Z == 0) ? 1 : 0;
+            }
+        }
+
+        pair.Client.Game.Input = default;
+        pair.Frames(90);
+
+        output.WriteLine($"Slid during {sliding} frames; {pair.Prediction}");
+        Assert.True(sliding > 30, $"The player slid along a block during {sliding} frames only.");
+        Assert.Equal(corrections, pair.Prediction.Corrections);
+        AssertTogether(pair);
+    }
+
     [Fact]
     public void A_teleport_of_the_server_is_reconciled_and_smoothed()
     {
