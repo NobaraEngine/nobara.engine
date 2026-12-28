@@ -67,6 +67,86 @@ public sealed class DebugDrawTests
     }
 
     [Fact]
+    public void AShapeRequestedAfterThePassIsDrawnAtTheNextFrameOnly()
+    {
+        using var test = new Session(development: true);
+        IDebugDraw draw = test.Harness.DebugDraw;
+        Action? request = null;
+        test.InsertUi(() => request?.Invoke());
+
+        // As a debug window does: the pass of the user interface runs after the one of debug drawing.
+        request = () => draw.Line(default, WorldPosition.FromBlocks(0, 1, 0), Red);
+        test.Frame(TimeSpan.FromSeconds(0.1));
+        Assert.DoesNotContain("draw 2", test.Harness.Fake.Trace);
+        Assert.Equal(1, draw.LineCount);
+
+        // A window that asks at every frame shows at every frame, and nothing piles up.
+        for (int i = 0; i < 3; i++)
+        {
+            test.Frame(TimeSpan.FromSeconds(0.1));
+            Assert.Contains("draw 2", test.Harness.Fake.Trace);
+            Assert.Equal(1, draw.LineCount);
+        }
+
+        request = null;
+        test.Frame(TimeSpan.FromSeconds(0.1));
+        Assert.Contains("draw 2", test.Harness.Fake.Trace);
+        Assert.Equal(0, draw.LineCount);
+        test.Frame(TimeSpan.FromSeconds(0.1));
+        Assert.DoesNotContain("draw 2", test.Harness.Fake.Trace);
+    }
+
+    [Fact]
+    public void AShapeRequestedAfterClearInTheSameFrameIsDrawn()
+    {
+        using var test = new Session(development: true);
+        IDebugDraw draw = test.Harness.DebugDraw;
+        Action? request = null;
+        test.InsertUi(() => request?.Invoke());
+        draw.Box(default, Vector3.One, Red, duration: 10);
+        request = () =>
+        {
+            draw.Clear();
+            draw.Line(default, WorldPosition.FromBlocks(0, 1, 0), Red);
+        };
+
+        test.Frame();
+        Assert.Contains("draw 24", test.Harness.Fake.Trace);
+        request = null;
+        test.Frame();
+
+        Assert.Contains("draw 2", test.Harness.Fake.Trace);
+        Assert.Equal(0, draw.LineCount);
+    }
+
+    [Fact]
+    public void ShapesDoNotPileUpWhenThePipelineDoesNotDrawThem()
+    {
+        using var test = new Session(development: true);
+        IDebugDraw draw = test.Harness.DebugDraw;
+        test.Harness.Render.RegisterPipeline(test.Harness.Context, new DelegatePipeline("bare", graph =>
+        {
+            graph.AddRasterPass("clear", new RecordingPass()).Color(graph.Target, LoadAction.Clear);
+            graph.InsertionPoint(RenderInsertionPoints.Ui, graph.Target);
+        }));
+        test.Harness.Render.MainView.Pipeline = "bare";
+        int requests = 0;
+        test.InsertUi(() =>
+        {
+            requests++;
+            draw.Line(default, WorldPosition.FromBlocks(0, 1, 0), Red);
+        });
+
+        for (int i = 0; i < 3; i++)
+        {
+            test.Frame();
+            Assert.Equal(0, draw.LineCount);
+        }
+
+        Assert.Equal(3, requests);
+    }
+
+    [Fact]
     public void OutsideDevelopmentModeDebugDrawingCostsNothing()
     {
         using var test = new Session(development: false);
@@ -117,6 +197,10 @@ public sealed class DebugDrawTests
         public RendererHarness Harness { get; }
 
         public List<string> Passes => [.. Harness.Fake.Trace.Where(t => t.StartsWith("pass ", StringComparison.Ordinal)).Select(t => t[5..])];
+
+        /// <summary>Runs a function in a pass of the user interface, after the pass of debug drawing.</summary>
+        public void InsertUi(Action run) =>
+            Harness.Render.Insert(Harness.Context, RenderInsertionPoints.Ui, new TestInsertion("ui", new RecordingPass { OnExecute = _ => run() }));
 
         public void Frame(TimeSpan elapsed = default)
         {

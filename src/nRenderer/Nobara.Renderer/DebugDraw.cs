@@ -26,8 +26,11 @@ namespace Nobara.Renderer;
 /// time, has passed, and at least once: a duration of 0 draws it at the next
 /// frame only. nRenderer draws the lines at the insertion point
 /// <see cref="RenderInsertionPoints.BeforePostProcess"/>, tested against the
-/// depth of the scene. Call it on the loop thread of the client context; the
-/// methods allocate nothing once the storage has grown to the number of lines.
+/// depth of the scene; a shape requested later in the frame, such as from a
+/// debug window, shows at the next one. A frame that has no such point, or that
+/// is not drawn, keeps no shape past its duration. Call it on the loop thread
+/// of the client context; the methods allocate nothing once the storage has
+/// grown to the number of lines.
 /// </para>
 /// </remarks>
 public interface IDebugDraw
@@ -81,15 +84,19 @@ internal sealed class DebugDraw(bool enabled) : IDebugDraw
     /// <summary>The number of segments of a circle of a sphere.</summary>
     public const int CircleSegments = 24;
 
+    // No pass took the lines of the frame: they expire by their duration alone, so they do not pile up.
+    private const int NotTaken = int.MaxValue;
+
     private Segment[] _segments = enabled ? new Segment[256] : [];
     private int _count;
     private double _now;
 
+    // The number of lines the pass of the frame has taken: the lines after them wait for the next frame.
+    private int _taken = NotTaken;
+
     public bool IsEnabled { get; } = enabled;
 
     public int LineCount => _count;
-
-    internal ReadOnlySpan<Segment> Segments => _segments.AsSpan(0, _count);
 
     [HotPath]
     public void Line(in WorldPosition from, in WorldPosition to, ColorF color, float duration = 0)
@@ -157,26 +164,43 @@ internal sealed class DebugDraw(bool enabled) : IDebugDraw
         }
     }
 
-    public void Clear() => _count = 0;
+    public void Clear()
+    {
+        _count = 0;
+        if (_taken != NotTaken)
+        {
+            _taken = 0;
+        }
+    }
+
+    /// <summary>Gives the lines to draw to the pass of the frame; the ones added after it are kept for the next frame.</summary>
+    /// <returns>The lines, until the next change.</returns>
+    [HotPath]
+    internal ReadOnlySpan<Segment> Take()
+    {
+        _taken = _count;
+        return _segments.AsSpan(0, _count);
+    }
 
     /// <summary>Moves the clock of the lines to the time of a new frame.</summary>
     [HotPath]
     internal void Advance(TimeSpan elapsed) => _now += elapsed.TotalSeconds;
 
-    /// <summary>Removes the lines whose time has passed, once a frame drew them.</summary>
+    /// <summary>Ends a frame: removes the lines whose time has passed, except the ones added after the pass took its lines.</summary>
     [HotPath]
     internal void Expire()
     {
         int kept = 0;
         for (int i = 0; i < _count; i++)
         {
-            if (_segments[i].ExpiresAt > _now)
+            if (i >= _taken || _segments[i].ExpiresAt > _now)
             {
                 _segments[kept++] = _segments[i];
             }
         }
 
         _count = kept;
+        _taken = NotTaken;
     }
 
     [HotPath]
@@ -260,7 +284,7 @@ internal sealed class DebugDrawPass : IRenderInsertion, IRenderPass, IDisposable
 
     public void Prepare(RenderPassContext context)
     {
-        ReadOnlySpan<DebugDraw.Segment> segments = _lines.Segments;
+        ReadOnlySpan<DebugDraw.Segment> segments = _lines.Take();
         _vertexCount = segments.Length * 2;
         if (_vertexCount == 0)
         {
