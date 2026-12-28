@@ -238,6 +238,7 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
         _cells.CopyTo(_wide, 0);
         JoinStreams(_cells, _blocks);
         JoinEdges(_cells, _blocks);
+        Settle(_wide, _blocks);
         for (int row = 0; row < StepZ * StepZ; row++)
         {
             (int y, int z) = Math.DivRem(row, StepZ);
@@ -309,6 +310,26 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
         && Holds(values[i + WideY], fluid) && Holds(values[i - WideY], fluid) && !_visuals.Get(fluid).FallsFromSources
         && _profiles.AreOpen(0, BlockFace.Up, states[i + WideY]) && _profiles.AreOpen(states[i - WideY], BlockFace.Up, 0);
 
+    // The last layer of a volume that goes down leaves little over cells that are not full any more: it is drawn in them, as it will be once it has fallen.
+    [HotPath]
+    private void Settle(Span<uint> values, ReadOnlySpan<uint> states)
+    {
+        for (int i = WideY; i < values.Length - (2 * WideY); i++)
+        {
+            if (values[i] == 0 || values[i + WideY] == 0 || (states[i] | states[i + WideY]) != 0) continue;
+            FluidCell cell = FluidCell.FromRaw(values[i]);
+            int fluid = cell.FluidIndex;
+            if (cell.IsEmpty || cell.Amount == FluidCell.Full || !Holds(values[i + WideY], fluid) || Holds(values[i + (2 * WideY)], fluid) || _visuals.Get(fluid).FallsFromSources) continue;
+
+            // Only on a volume that lies on something: the pieces of a stream stay where they are.
+            if (states[i - WideY] == 0 && !IsPool(values[i], fluid)) continue;
+            FluidCell above = FluidCell.FromRaw(values[i + WideY]);
+            int fall = Math.Min(above.Amount, FluidCell.Full - cell.Amount);
+            values[i] = cell.WithAmount(cell.Amount + fall).Raw;
+            values[i + WideY] = above.WithAmount(above.Amount - fall).Raw;
+        }
+    }
+
     // The height of the surface of each cell, and whether its fluid goes on above.
     [HotPath]
     private void ComputeHeights(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states)
@@ -336,23 +357,35 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
     }
 
     // The height at the corner between four cells, the lowest of which is given: full under a fall, else the mean of the cells that hold the fluid.
+    // The edge of a volume that lies on more of it goes down to it, without a step.
     [HotPath]
     private int Corner(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states, int i, int fluid)
     {
         (int sum, int count, int cap) = (0, 0, One);
+        (bool isEdge, bool isOnMore) = (false, true);
         for (int k = 0; k < 4; k++)
         {
             int cell = i + ((k & 1) * StepX) + ((k >> 1) * StepZ);
-            if (!Holds(values[cell], fluid)) continue;
+            if (!Holds(values[cell], fluid))
+            {
+                isEdge |= (values[cell] | states[cell]) == 0 && IsPool(values[cell - StepY], fluid);
+                continue;
+            }
+
             int height = _heights[cell];
             if ((height & Joined) != 0) return One;
             sum += height;
             count++;
+            isOnMore &= Holds(values[cell - StepY], fluid);
             if (states[cell + StepY] is not (0 or LayerMeshContext.NotLoaded)) cap = One - Inset;
         }
 
-        return Math.Min((sum + (count / 2)) / count, cap);
+        return isEdge && isOnMore ? 0 : Math.Min((sum + (count / 2)) / count, cap);
     }
+
+    // A piece of a small flow that falls holds less: it left its edge by halves.
+    [HotPath]
+    private bool IsPool(uint value, int fluid) => Holds(value, fluid) && FluidCell.FromRaw(value).Amount > FluidCell.Full / 2 && !_visuals.Get(fluid).FallsFromSources;
 
     // Returns whether the surface of the cell is flat and still, and waits in the layer to join others.
     [HotPath]
