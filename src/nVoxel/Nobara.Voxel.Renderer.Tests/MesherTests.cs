@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.Numerics;
 using Nobara.Core;
 using Nobara.Renderer;
+using Nobara.Voxel.Renderer.Tests.Support;
 using Xunit.Abstractions;
 
 namespace Nobara.Voxel.Renderer.Tests;
@@ -34,7 +35,23 @@ public sealed class MesherTests(ITestOutputHelper output)
         Assert.Equal(6, Quads(ChunkCategory.Opaque));
         Assert.Equal(24, _output.VertexCount);
         Assert.All(_output.Vertices.ToArray(), v => Assert.Equal(new TextureLocation(0, 1), v.Texture));
-        Assert.Contains(_output.Vertices.ToArray(), v => v.Position == new Vector3(5, 6, 7));
+        Assert.Contains(_output.Vertices.ToArray(), v => v.Corner() == new Vector3(5, 6, 7));
+    }
+
+    [Fact]
+    public void AFaceGoesALittlePastItsEdgesUnlessItIsTransparent()
+    {
+        MeshInput input = Air();
+        Set(input, 4, 5, 6, Stone);
+        Mesh(input);
+        ChunkVertex[] top = [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY)];
+        Assert.All(top, v => Assert.Equal(6, v.Position.Y));
+        Assert.Equal((4 - ChunkMesher.Overlap, 5 + ChunkMesher.Overlap), (top.Min(v => v.Position.X), top.Max(v => v.Position.X)));
+        Assert.Equal((6 - ChunkMesher.Overlap, 7 + ChunkMesher.Overlap), (top.Min(v => v.Position.Z), top.Max(v => v.Position.Z)));
+
+        Set(input, 4, 5, 6, Glass);
+        Mesh(input);
+        Assert.All(_output.Vertices.ToArray(), v => Assert.Equal(v.Corner(), v.Position));
     }
 
     [Fact]
@@ -48,7 +65,7 @@ public sealed class MesherTests(ITestOutputHelper output)
         Assert.Equal(6, Quads(ChunkCategory.Opaque));
         ChunkVertex[] top = [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY)];
         Assert.Equal(4, top.Length);
-        Assert.All(top, v => Assert.Equal(1, v.Position.Y));
+        Assert.All(top, v => Assert.Equal(1, v.Corner().Y));
         Assert.Contains(top, v => v.TextureCoordinates == new Vector2(32, 32));
     }
 
@@ -166,12 +183,12 @@ public sealed class MesherTests(ITestOutputHelper output)
         Mesh(input);
 
         // The top of the block at (5, 0, 5): its corner (6, 1, 6) has a block on each side, (5, 1, 5) none.
-        ChunkVertex[] top = [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Position.Y == 1 && v.Position.X <= 6 && v.Position.Z <= 6 && v.Position.X >= 5 && v.Position.Z >= 5)];
+        ChunkVertex[] top = [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Corner().Y == 1 && v.Corner().X <= 6 && v.Corner().Z <= 6 && v.Corner().X >= 5 && v.Corner().Z >= 5)];
         Assert.Equal(4, top.Length);
-        Assert.Equal(3, top.Single(v => v.Position == new Vector3(6, 1, 6)).AmbientOcclusion);
-        Assert.Equal(1, top.Single(v => v.Position == new Vector3(6, 1, 5)).AmbientOcclusion);
-        Assert.Equal(1, top.Single(v => v.Position == new Vector3(5, 1, 6)).AmbientOcclusion);
-        Assert.Equal(0, top.Single(v => v.Position == new Vector3(5, 1, 5)).AmbientOcclusion);
+        Assert.Equal(3, top.Single(v => v.Corner() == new Vector3(6, 1, 6)).AmbientOcclusion);
+        Assert.Equal(1, top.Single(v => v.Corner() == new Vector3(6, 1, 5)).AmbientOcclusion);
+        Assert.Equal(1, top.Single(v => v.Corner() == new Vector3(5, 1, 6)).AmbientOcclusion);
+        Assert.Equal(0, top.Single(v => v.Corner() == new Vector3(5, 1, 5)).AmbientOcclusion);
     }
 
     [Fact]
@@ -184,7 +201,7 @@ public sealed class MesherTests(ITestOutputHelper output)
         Mesh(input);
 
         // The top of the row: (0) and (2) touch the block above at one side, (3) is clear and merges with nothing else.
-        ChunkVertex[] top = [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Position.Y == 1)];
+        ChunkVertex[] top = [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Corner().Y == 1)];
         Assert.Equal(3 * 4, top.Length);
     }
 
@@ -199,8 +216,8 @@ public sealed class MesherTests(ITestOutputHelper output)
         Assert.Equal(1, _output.TriangleCount);
         Assert.Equal(3, _output.Indices(ChunkCategory.Cutout).Length);
         ChunkVertex[] vertices = _output.Vertices.ToArray();
-        Assert.Contains(vertices, v => v.Position == new Vector3(3, 4, 5));
-        Assert.Contains(vertices, v => v.Position == new Vector3(4, 4, 5));
+        Assert.Contains(vertices, v => v.Corner() == new Vector3(3, 4, 5));
+        Assert.Contains(vertices, v => v.Corner() == new Vector3(4, 4, 5));
         Assert.All(vertices, v => Assert.Equal(2, v.Tint));
     }
 
@@ -215,7 +232,7 @@ public sealed class MesherTests(ITestOutputHelper output)
 
         Assert.Equal(new LocalBlockCoordinate(7, 8, 9), TestMesher.Last.Position);
         Assert.Equal(Stone, TestMesher.Last.Above);
-        Assert.Contains(_output.Vertices.ToArray(), v => v.Position == new Vector3(7.5f, 8.5f, 9.5f));
+        Assert.Contains(_output.Vertices.ToArray(), v => v.Corner() == new Vector3(7.5f, 8.5f, 9.5f));
     }
 
     [Fact]
@@ -322,8 +339,8 @@ public sealed class MesherTests(ITestOutputHelper output)
         Mesh(input);
 
         ChunkVertex[] vertices = _output.Vertices.ToArray();
-        Assert.All(vertices.Where(v => v.Position.X < 5), v => Assert.Equal(new ChunkLight(7, 3, 3, 3), v.Light));
-        Assert.All(vertices.Where(v => v.Position.X > 5), v => Assert.Equal(new ChunkLight(2, 9, 9, 9), v.Light));
+        Assert.All(vertices.Where(v => v.Corner().X < 5), v => Assert.Equal(new ChunkLight(7, 3, 3, 3), v.Light));
+        Assert.All(vertices.Where(v => v.Corner().X > 5), v => Assert.Equal(new ChunkLight(2, 9, 9, 9), v.Light));
     }
 
     [Fact]
@@ -391,8 +408,8 @@ public sealed class MesherTests(ITestOutputHelper output)
 
         // Tint 5 up to X = 12, and the tint of the state after it.
         Assert.Equal(8, top.Length);
-        Assert.Equal([0f, 12f], top.Where(v => v.Tint == 5).Select(v => v.Position.X).Distinct().Order());
-        Assert.Equal([12f, 32f], top.Where(v => v.Tint == 3).Select(v => v.Position.X).Distinct().Order());
+        Assert.Equal([0f, 12f], top.Where(v => v.Tint == 5).Select(v => v.Corner().X).Distinct().Order());
+        Assert.Equal([12f, 32f], top.Where(v => v.Tint == 3).Select(v => v.Corner().X).Distinct().Order());
 
         // Out of a world with such tints, the state has its own everywhere.
         input.Tints = null;
@@ -415,7 +432,7 @@ public sealed class MesherTests(ITestOutputHelper output)
 
         _mesher.Mesh(input, visuals, _output);
 
-        Assert.All(_output.Vertices.ToArray(), v => Assert.Equal(v.Position.X < 12 ? 5 : 3, v.Tint));
+        Assert.All(_output.Vertices.ToArray(), v => Assert.Equal(v.Corner().X < 12 ? 5 : 3, v.Tint));
         Assert.Equal(2, _output.Vertices.ToArray().Select(v => v.Tint).Distinct().Count());
     }
 
@@ -595,7 +612,7 @@ public sealed class MesherTests(ITestOutputHelper output)
 
     // The vertices of the tops of cubes at a point.
     private ChunkVertex[] TopAt(int x, int y, int z) =>
-        [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Position == new Vector3(x, y, z))];
+        [.. _output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Corner() == new Vector3(x, y, z))];
 
     private int Quads(ChunkCategory category) => _output.Indices(category).Length / 6;
 

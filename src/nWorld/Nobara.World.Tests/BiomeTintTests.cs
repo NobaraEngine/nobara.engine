@@ -250,13 +250,13 @@ public sealed class BiomeTintTests
 
         public void Reload(string resources) => _pair.ClientEngine.ReloadResources("example.tints", Module(resources).Resources.ToByteArray());
 
-        /// <summary>Gets the colors of the top of a row of blocks, each with where it starts and ends along X.</summary>
+        /// <summary>Gets the colors of the top of a row of blocks, each with where it starts and ends along X. A face goes a little past its edges.</summary>
         public List<(string Color, int From, int To)> Colors(int z) =>
         [
             .. _vertices
-                .Where(v => v.Normal == ChunkNormal.PositiveY && v.Position.Z >= z && v.Position.Z <= z + 1)
+                .Where(v => v.Normal == ChunkNormal.PositiveY && MathF.Round(v.Position.Z) >= z && MathF.Round(v.Position.Z) <= z + 1)
                 .GroupBy(v => Name(Tints[v.Tint]))
-                .Select(g => (g.Key, (int)g.Min(v => v.Position.X), (int)g.Max(v => v.Position.X)))
+                .Select(g => (g.Key, (int)MathF.Round(g.Min(v => v.Position.X)), (int)MathF.Round(g.Max(v => v.Position.X))))
                 .OrderBy(c => c.Key, StringComparer.Ordinal),
         ];
 

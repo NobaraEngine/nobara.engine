@@ -54,7 +54,7 @@ public sealed class LightingTests : IDisposable
                 {
                     if (vertex.Normal == ChunkNormal.PositiveY)
                     {
-                        tops[vertex.Position] = vertex.Light;
+                        tops[vertex.Corner()] = vertex.Light;
                     }
                 }
             }

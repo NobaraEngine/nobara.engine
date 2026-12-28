@@ -85,6 +85,12 @@ covers the slice with the largest rectangles of equal faces. This is
 quad instead of 1,024. The texture coordinates of a quad count in blocks, and
 the texture repeats, so a merged face looks the same as the faces it replaces.
 
+The rectangles do not share their corners: one may end in the middle of the edge of
+another. The graphics card rounds this corner and this edge apart, and a pixel that neither
+covers would let the sky through. Each face of a cube that is not transparent thus goes
+3/1024 of a block past its edges, over its neighbors. Transparent faces keep their size: the
+overlap would show as a line.
+
 A face is hidden when the neighbor is opaque and covers that face. Two
 transparent blocks of one type, such as panes of glass or cells of water,
 hide the face between them. Cut-out blocks, such as leaves, keep the faces

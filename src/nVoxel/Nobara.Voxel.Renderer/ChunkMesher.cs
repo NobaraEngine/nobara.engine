@@ -46,6 +46,10 @@ internal sealed class MeshInput
     [HotPath]
     public bool HasLight { get; set; }
 
+    /// <summary>Gets or sets whether the copy holds one block alone, whose faces stay in its cell.</summary>
+    [HotPath]
+    public bool IsAlone { get; set; }
+
     /// <summary>Gets or sets the tints of the blocks that depend on their position; <see langword="null"/> when each block has its own.</summary>
     [HotPath]
     public ChunkTints? Tints { get; set; }
@@ -233,6 +237,14 @@ internal sealed class ChunkMesher
     private const int Edge = VoxelCoordinates.ChunkSize;
     private const ulong Mergeable = 1UL << 40;
     private const int LightShift = 41;
+
+    /// <summary>
+    /// How far a face that is not transparent goes past each of its edges, in
+    /// blocks. A corner of a rectangle in the middle of the edge of another
+    /// one is not rounded as this edge is, and leaves pixels that neither
+    /// covers.
+    /// </summary>
+    internal const float Overlap = 3 * ChunkVertex.PositionStep;
 
     // Full light, as half levels in the packing of CornerLight: 30 in each of the four channels.
     private const int FullLight = (30 << 15) | (30 << 10) | (30 << 5) | 30;
@@ -531,6 +543,9 @@ internal sealed class ChunkMesher
         float plane = slice + (positive ? 1 : 0);
         var normal = (ChunkNormal)direction;
 
+        // Two transparent faces would show where they overlap.
+        float overlap = category == ChunkCategory.Transparent || input.IsAlone ? 0 : Overlap;
+
         // Corners 0 to 3 at (u0, v0), (u1, v0), (u1, v1), (u0, v1): counterclockwise
         // seen from the front for -X, -Y and +Z, so the order is reversed for the others.
         bool reverse = axis == 2 ? !positive : positive;
@@ -540,7 +555,7 @@ internal sealed class ChunkMesher
             int corner = reverse ? 3 - i : i;
             int cu = corner is 1 or 2 ? width : 0;
             int cv = corner >= 2 ? height : 0;
-            Vector3 position = Point(axis, plane, u + cu, v + cv);
+            Vector3 position = Point(axis, plane, u + cu + (cu == 0 ? -overlap : overlap), v + cv + (cv == 0 ? -overlap : overlap));
             Vector2 uv = Turn(TextureCoordinates(direction, cu, cv, width, height), turn, width, height);
             int ao = (occlusion >> (corner * 2)) & 3;
             ChunkLight vertexLight = even ? light : Unpack(corner switch { 0 => l0, 1 => l1, 2 => l2, _ => l3 });
