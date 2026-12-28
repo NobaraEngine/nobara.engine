@@ -252,10 +252,11 @@ internal sealed partial class PhysicsSimulation
         Vector3 minimum = feet - half;
         Vector3 maximum = feet + half + new Vector3(0, body.Size.Y, 0);
         GatherBoxes(record.Dimension, frame, Vector3.Min(minimum, minimum + move) - new Vector3(Skin), Vector3.Max(maximum, maximum + move) + new Vector3(Skin, body.StepHeight + Skin, Skin), body.Filter);
-        Vector3 moved = Collide(minimum, maximum, move, out bool hitDown);
+        bool zFirst = MathF.Abs(move.Z) > MathF.Abs(move.X);   // a corner stops the same motion turned by 90 degrees in the same way
+        Vector3 moved = Collide(minimum, maximum, move, zFirst, out bool hitDown);
         if (body.StepHeight > 0 && (wasGrounded || hitDown) && !jumped && (moved.X != move.X || moved.Z != move.Z))
         {
-            Vector3 stepped = StepUp(minimum, maximum, move, body.StepHeight, out bool landed);
+            Vector3 stepped = StepUp(minimum, maximum, move, zFirst, body.StepHeight, out bool landed);
             if (landed && (stepped.X * stepped.X) + (stepped.Z * stepped.Z) > (moved.X * moved.X) + (moved.Z * moved.Z) + (Skin * Skin))
             {
                 // A whole velocity that goes up, such as a jump against a step, climbs the step, loses its vertical part, and does not land on it.
@@ -428,39 +429,59 @@ internal sealed partial class PhysicsSimulation
         }
     }
 
-    /// <summary>Moves a box axis by axis, vertical first, so that it slides along what it meets.</summary>
+    /// <summary>Moves a box axis by axis, vertical first, then X, or Z when <paramref name="zFirst"/> is true, so that it slides along what it meets.</summary>
     /// <returns>The motion it made.</returns>
     [HotPath]
-    private Vector3 Collide(Vector3 minimum, Vector3 maximum, Vector3 move, out bool hitDown)
+    private Vector3 Collide(Vector3 minimum, Vector3 maximum, Vector3 move, bool zFirst, out bool hitDown)
     {
         float dy = ClipY(minimum, maximum, move.Y);
         hitDown = move.Y < 0 && dy != move.Y;
         minimum.Y += dy;
         maximum.Y += dy;
+        Vector3 made = Slide(ref minimum, ref maximum, move, zFirst);
+        made.Y = dy;
+        return made;
+    }
+
+    /// <summary>Moves a box along the two horizontal axes, one after the other, and leaves the box where it stopped.</summary>
+    /// <returns>The horizontal motion it made.</returns>
+    [HotPath]
+    private Vector3 Slide(ref Vector3 minimum, ref Vector3 maximum, Vector3 move, bool zFirst)
+    {
+        float dz = 0;
+        if (zFirst)
+        {
+            dz = ClipZ(minimum, maximum, move.Z);
+            minimum.Z += dz;
+            maximum.Z += dz;
+        }
+
         float dx = ClipX(minimum, maximum, move.X);
         minimum.X += dx;
         maximum.X += dx;
-        float dz = ClipZ(minimum, maximum, move.Z);
-        return new Vector3(dx, dy, dz);
+        if (!zFirst)
+        {
+            dz = ClipZ(minimum, maximum, move.Z);
+            minimum.Z += dz;
+            maximum.Z += dz;
+        }
+
+        return new Vector3(dx, 0, dz);
     }
 
     /// <summary>Tries the horizontal motion from a step higher, then comes down onto what is there; <c>landed</c> tells whether the box came down onto something.</summary>
     /// <returns>The motion of the attempt.</returns>
     [HotPath]
-    private Vector3 StepUp(Vector3 minimum, Vector3 maximum, Vector3 move, float height, out bool landed)
+    private Vector3 StepUp(Vector3 minimum, Vector3 maximum, Vector3 move, bool zFirst, float height, out bool landed)
     {
         float up = ClipY(minimum, maximum, height);
         minimum.Y += up;
         maximum.Y += up;
-        float dx = ClipX(minimum, maximum, move.X);
-        minimum.X += dx;
-        maximum.X += dx;
-        float dz = ClipZ(minimum, maximum, move.Z);
-        minimum.Z += dz;
-        maximum.Z += dz;
+        Vector3 made = Slide(ref minimum, ref maximum, move, zFirst);
         float down = ClipY(minimum, maximum, -up - Skin);
         landed = down != -up - Skin;
-        return new Vector3(dx, up + down, dz);
+        made.Y = up + down;
+        return made;
     }
 
     [HotPath]
