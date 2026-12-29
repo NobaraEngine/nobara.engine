@@ -131,6 +131,7 @@ internal sealed class RepositoryGraph
     private static void LoadCited(SourceRepository own, string engineRoot, DiagnosticBag diagnostics)
     {
         var loaded = new Dictionary<string, SourceRepository>(StringComparer.OrdinalIgnoreCase) { [own.Root] = own };
+        var refused = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var pending = new Queue<SourceRepository>([own]);
         while (pending.TryDequeue(out SourceRepository? repository))
         {
@@ -140,6 +141,12 @@ internal sealed class RepositoryGraph
                 if (loaded.TryGetValue(folder, out SourceRepository? known))
                 {
                     repository.Cited.Add(known);
+                    continue;
+                }
+
+                // Named by several repositories, a faulty clone is reported once.
+                if (!refused.Add(folder))
+                {
                     continue;
                 }
 
@@ -187,11 +194,15 @@ internal sealed class RepositoryGraph
         }
 
         // An optional dependency is a compile-time reference too.
-        foreach (RepositoryModule module in Own.Modules)
+        foreach (SourceRepository repository in Repositories)
         {
-            foreach (ModuleDependency dependency in module.Manifest.Dependencies.Where(d => !provided.ContainsKey(d.Id)))
+            var known = Closure(repository).Append(Engine).SelectMany(r => r.Modules).Select(m => m.Manifest.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (RepositoryModule module in repository.Modules)
             {
-                diagnostics.Error(CliCodes.UnknownModule, $"module '{module.Manifest.Id}' depends on '{dependency.Id}', which is neither in this repository, nor in the engine clone '{Engine.Root}', nor in a repository named by {GameFiles.RepositoryFile}", dependency.Location);
+                foreach (ModuleDependency dependency in module.Manifest.Dependencies.Where(d => !known.Contains(d.Id)))
+                {
+                    diagnostics.Error(CliCodes.UnknownModule, $"module '{module.Manifest.Id}' depends on '{dependency.Id}', which is neither in the repository '{repository.Manifest!.Name}', nor in the engine clone '{Engine.Root}', nor in a repository that '{repository.Manifest.File}' names", dependency.Location);
+                }
             }
         }
     }

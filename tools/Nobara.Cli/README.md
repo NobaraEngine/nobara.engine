@@ -170,6 +170,7 @@ compiler](../Nobara.ResourceCompiler/README.md#diagnostics); the tool adds:
 | `NCLI006` | A folder that `repository.nobara` names does not exist, or is not a clone of the engine or a module repository. |
 | `NCLI007` | A module of a module repository depends on a module that none of its clones provides. |
 | `NCLI008` | A game or a module repository would build the engine or a module from two clones. |
+| `NCLI009` | A module that a game takes from a module repository requires a module that the game does not override. |
 
 The exit code is 0 on success, 1 when problems were found or a scenario
 failed, and 2 when the command line cannot be understood.
@@ -195,8 +196,10 @@ runtime packs from nuget.org.
 ## Known limitations
 
 - A module that a game takes from a module repository does not bring its
-  dependencies: the game overrides each of them, or they are looked for as
-  packages.
+  dependencies: the game overrides each of them. The error `NCLI009` gives the
+  missing entries.
+- A `<Local>` entry that points into a module repository is not checked
+  against the clones of that repository: use an override.
 - Only the platform `win-x64` is built, and only the main executable: no
   variants, no Native AOT.
 - The icon of the game becomes the icon of the executables; it must be a PNG

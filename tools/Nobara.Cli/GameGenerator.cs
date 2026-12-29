@@ -88,7 +88,7 @@ internal static class GameGenerator
         foreach (ResolvedModule module in resolution.Modules.Where(m => m.ProjectFile is not null))
         {
             string relative = Names.Relative(files.Root, module.ProjectFile!);
-            string folder = resolution.RepositoryOf(module.Folder!)?.Manifest is { } repository ? $"/{repository.Name}/"
+            string folder = resolution.RepositoryOf(module)?.Manifest is { } repository ? $"/{repository.Name}/"
                 : relative.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? "/engine/"
                 : "/" + string.Join('/', relative.Split('/').SkipLast(2)) + "/";
             projects.Add((folder.Replace("//", "/", StringComparison.Ordinal), relative));

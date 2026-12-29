@@ -254,6 +254,73 @@ public sealed class ModuleRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void Refuses_overrides_into_two_clones_of_the_engine()
+    {
+        Engine("other").Module("other/src/nGame/nobara.game", "nobara.game", level: "platform");
+        Game(("nobara.event", "../engine/src/nEvent/nobara.event"), ("nobara.game", "../other/src/nGame/nobara.game"));
+
+        Refused("game", "error NCLI008: the game builds against two clones of the engine", $"'{Full("engine")}', from the override of 'nobara.event'", $"'{Full("other")}', from the override of 'nobara.game'");
+    }
+
+    [Fact]
+    public void Refuses_two_module_repositories_on_two_clones_of_the_engine()
+    {
+        Engine("other");
+        _workspace.Module("ui/src/Icons/example.icons", "example.icons");
+        Repository("kit", "Example Kit", engine: "../other").Module("kit/src/Crates/example.crates", "example.crates");
+        Game(("example.icons", "../ui/src/Icons/example.icons"), ("example.crates", "../kit/src/Crates/example.crates"));
+
+        Refused("game", "error NCLI008: the game builds against two clones of the engine", Full("ui/repository.nobara"), Full("kit/repository.nobara"));
+    }
+
+    [Fact]
+    public void Names_every_override_that_a_module_of_a_repository_needs()
+    {
+        Repository("kit", "Example Kit", extra: """<Repository path="../ui" />""").Module("kit/src/Crates/example.crates", "example.crates", Depends("example.widgets"));
+        Game(("example.crates", "../kit/src/Crates/example.crates"));
+
+        Refused(
+            "game",
+            """error NCLI009: 'example.crates' requires 'example.widgets', which the module repository 'Example Kit' builds from sources: add <Project id="example.widgets" path="../ui/src/Widgets/example.widgets" /> to <Overrides>""",
+            """error NCLI009: 'example.widgets' requires 'nobara.event', which the module repository 'Example Kit' builds from sources: add <Project id="nobara.event" path="../engine/src/nEvent/nobara.event" /> to <Overrides>""");
+    }
+
+    [Fact]
+    public void Sorts_the_projects_of_nested_clones_by_the_nearest_one()
+    {
+        // The engine is cloned in the repository, which also holds a sample game.
+        Engine("kit/engine");
+        Repository("kit", "Example Kit", engine: "engine").Module("kit/src/Crates/example.crates", "example.crates", Depends("nobara.event"));
+        _workspace.Module("kit/samples/game/src/example.mobs", "example.mobs");
+        _workspace.Write("kit/samples/game/project.nobara", """
+            <NobaraProject format="1"><Id>example.game</Id><Name>Example</Name><Version>0.1.0</Version>
+              <Modules><Local path="src/example.mobs" /><Package id="example.crates" version="^1.0" /></Modules>
+              <Overrides>
+                <Project id="example.crates" path="../../src/Crates/example.crates" />
+                <Project id="nobara.event" path="../../engine/src/nEvent/nobara.event" />
+              </Overrides>
+            </NobaraProject>
+            """);
+
+        CliResult result = Generate("kit/samples/game");
+
+        Assert.True(result.ExitCode == 0, result.ToString());
+        string solution = _workspace.Read("kit/samples/game/Example.slnx");
+        Assert.Contains("<Folder Name=\"/Example Kit/\">\n    <Project Path=\"../../src/Crates/", solution, StringComparison.Ordinal);
+        Assert.Contains("<Folder Name=\"/engine/\">\n    <Project Path=\"../../engine/", solution, StringComparison.Ordinal);
+        Assert.Contains("<Folder Name=\"/src/\">\n    <Project Path=\"src/example.mobs/", solution, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Refuses_a_dependency_that_a_named_repository_lacks()
+    {
+        _workspace.Module("ui/src/Icons/example.icons", "example.icons", Depends("example.missing"));
+        Repository("kit", "Example Kit", extra: """<Repository path="../ui" />""");
+
+        Refused("kit", Full("ui/src/Icons/example.icons/module.nobara") + "(1,", "error NCLI007: module 'example.icons' depends on 'example.missing'", "'Example UI'");
+    }
+
+    [Fact]
     public void Refuses_a_module_that_a_repository_builds_from_another_folder()
     {
         Repository("kit", "Example Kit", extra: """<Repository path="../ui" />""").Module("kit/src/Crates/example.crates", "example.crates", Depends("example.widgets"));

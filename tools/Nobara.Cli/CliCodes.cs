@@ -30,4 +30,7 @@ internal static class CliCodes
 
     /// <summary>The same sources would be built from two clones.</summary>
     public const string OtherClone = "NCLI008";
+
+    /// <summary>A module of a module repository needs an override that the game does not have.</summary>
+    public const string MissingOverride = "NCLI009";
 }

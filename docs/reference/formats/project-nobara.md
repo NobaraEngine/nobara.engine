@@ -77,7 +77,8 @@ also builds against the core of that clone.
 An override can also point into a clone of a [module
 repository](repository-nobara.md). The game must then use the clone of the
 engine that the repository names, and overrides each module that the module
-requires, those of the engine included.
+requires, those of the engine included: `nobara generate` names the missing
+entries.
 
 ## Known limitations
 
