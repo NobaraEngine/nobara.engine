@@ -6,6 +6,8 @@
 
 The terms live in `forbidden-terms.txt`, next to this script, one per line.
 Matching ignores case. That file is the only one excluded from the scan.
+With `--root`, the repository checked may hold its own list, at the same
+path; the list next to this script applies otherwise.
 Pull request text can be checked too: `--text-file` reads it, `-` is stdin.
 """
 
@@ -13,9 +15,15 @@ import argparse
 import sys
 from pathlib import Path
 
-from common import REPO_ROOT, SCRIPTS_DIR, list_files, relative
+from common import REPO_ROOT, SCRIPTS_DIR, add_root_option, list_files, relative
 
 TERMS_FILE = SCRIPTS_DIR / "forbidden-terms.txt"
+
+
+def terms_file_of(root: Path) -> Path:
+    """Returns the list of forbidden terms that applies to a repository."""
+    own = root / TERMS_FILE.relative_to(REPO_ROOT)
+    return own if own.is_file() else TERMS_FILE
 
 
 def load_terms(path: Path = TERMS_FILE) -> list[str]:
@@ -63,16 +71,18 @@ def check_repository(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--text-file", help="check this text instead of the repository ('-' is stdin)")
+    add_root_option(parser)
     args = parser.parse_args()
+    terms_file = terms_file_of(args.root)
 
     if args.text_file:
         if args.text_file == "-":
             text = sys.stdin.read()
         else:
             text = Path(args.text_file).read_text(encoding="utf-8")
-        errors = check_text(text, load_terms())
+        errors = check_text(text, load_terms(terms_file))
     else:
-        errors = check_repository()
+        errors = check_repository(args.root, terms_file)
 
     for error in errors:
         print(error)

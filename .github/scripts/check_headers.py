@@ -4,11 +4,12 @@
 
 """Checks that every source file carries the MPL 2.0 notice (Exhibit A)."""
 
+import argparse
 import re
 import sys
 from pathlib import Path
 
-from common import REPO_ROOT, SKIPPED_DIRS, list_files, relative
+from common import REPO_ROOT, SKIPPED_DIRS, add_root_option, list_files, relative
 
 # Source files that must carry the notice, by extension.
 SOURCE_EXTENSIONS = {
@@ -51,7 +52,11 @@ def check(root: Path = REPO_ROOT) -> list[str]:
 
 
 def main() -> int:
-    errors = check()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_root_option(parser)
+    args = parser.parse_args()
+
+    errors = check(args.root)
     for error in errors:
         print(error)
     if errors:

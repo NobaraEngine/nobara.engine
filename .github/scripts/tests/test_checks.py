@@ -4,12 +4,14 @@
 
 """Tests for the repository checks: each check must fail on a faulty case."""
 
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+SCRIPTS = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS))
 
 import check_headers
 import check_links
@@ -183,6 +185,72 @@ class PullRequestTests(TempRepo):
 
     def test_no_scope_is_known_without_folders(self):
         self.assertEqual(check_pr.known_scopes(self.root), set())
+
+
+class RootOptionTests(TempRepo):
+    """The scripts of this repository, run on another one with `--root`."""
+
+    def run_script(self, script: str, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(SCRIPTS / script), "--root", str(self.root), *args],
+            capture_output=True,
+            encoding="utf-8",
+        )
+
+    def assert_result(self, code: int, text: str, script: str, *args: str):
+        result = self.run_script(script, *args)
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        self.assertIn(text, result.stdout + result.stderr)
+
+    def test_headers(self):
+        self.write("src/A.cs", HEADER_SLASH + "class A {}\n")
+        self.assert_result(0, "OK", "check_headers.py")
+        self.write("src/B.cs", "class B {}\n")
+        self.assert_result(1, "src/B.cs: missing", "check_headers.py")
+
+    def test_links(self):
+        self.write("README.md", "# A\n\n[a](#a)\n")
+        self.assert_result(0, "OK", "check_links.py")
+        self.write("docs/b.md", "[b](missing.md)\n")
+        self.assert_result(1, "docs/b.md:1: broken link", "check_links.py")
+
+    def test_terms_of_the_engine_apply_without_a_list(self):
+        term = check_terms.load_terms()[0]
+        self.write("README.md", "clean\n")
+        self.assert_result(0, "OK", "check_terms.py")
+        self.write("README.md", f"{term}\n")
+        self.assert_result(1, "README.md:1: forbidden term", "check_terms.py")
+
+    def test_terms_of_the_repository_replace_those_of_the_engine(self):
+        self.write(".github/scripts/forbidden-terms.txt", "sprocket\n")
+        self.write("README.md", f"{check_terms.load_terms()[0]}\n")
+        self.assert_result(0, "OK", "check_terms.py")
+        self.write("README.md", "a Sprocket\n")
+        self.assert_result(1, "forbidden term 'sprocket'", "check_terms.py")
+        self.assert_result(1, "forbidden term 'sprocket'", "check_pr.py", "--title", "feat: add a sprocket")
+
+    def test_pull_request_scopes(self):
+        self.assert_result(0, "OK", "check_pr.py", "--title", "feat(Cli): add a widget")
+        (self.root / "src" / "Widgets").mkdir(parents=True)
+        self.assert_result(0, "OK", "check_pr.py", "--title", "feat(Widgets): add a widget")
+        self.assert_result(1, "unknown scope 'Cli'", "check_pr.py", "--title", "feat(Cli): add a widget")
+
+    def test_folder_that_a_repository_above_ignores(self):
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        self.write(".gitignore", "kit/\n")
+        self.write("kit/src/B.cs", "class B {}\n")
+        self.root = self.root / "kit"
+        self.assert_result(1, "src/B.cs: missing", "check_headers.py")
+
+    def test_pull_request_text(self):
+        self.write(".github/scripts/forbidden-terms.txt", "sprocket\n")
+        body = str(self.write("body.md", "a sprocket\n"))
+        self.assert_result(1, "description: line 1", "check_pr.py", "--title", "feat: add a widget", "--body-file", body)
+        self.assert_result(1, "line 1", "check_terms.py", "--text-file", body)
+
+    def test_missing_folder(self):
+        self.root = self.root / "missing"
+        self.assert_result(2, "does not exist", "check_headers.py")
 
 
 if __name__ == "__main__":
