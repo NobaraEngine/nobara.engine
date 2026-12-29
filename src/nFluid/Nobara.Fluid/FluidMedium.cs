@@ -29,9 +29,6 @@ internal static class FluidMedium
     /// <summary>The identifier of nPhysics.</summary>
     public const string ModuleId = "nobara.physics";
 
-    /// <summary>The speed of a current at its strongest, as a share of the speed at which the fluid spreads over the cells.</summary>
-    public const float CurrentShare = 0.25f;
-
     /// <summary>The slope, in blocks, up to which a fluid is still: a volume at rest keeps one unit between two cells.</summary>
     private const float StillSlope = 4f / FluidCell.Full;
 
@@ -129,7 +126,7 @@ internal static class FluidMedium
         [HotPath]
         private Vector3 GetCurrent(ref Cells cells, int x, int y, int z, in Site site, Fluid fluid)
         {
-            float speed = CurrentShare * (float)_time.TickRate / fluid.Viscosity;
+            float speed = fluid.Current * (float)_time.TickRate / fluid.Viscosity;
             FluidCell cell = site.Cell;
             if (!cell.IsSource && !cell.IsReservoir && (fluid.Mode == FluidMode.Levels || cell.Amount < site.Capacity.Amount)
                 && cells.TryRead(x, y + 1, z, out Site above) && above.Cell.Holds(fluid) && site.Capacity.IsOpenTo(BlockFace.Up, above.Capacity))
