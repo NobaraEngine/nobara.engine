@@ -307,6 +307,24 @@ public sealed class ChunkGeometryTests : IDisposable
     }
 
     [Fact]
+    public void ATransparentSectionIsListedBeforeTheOneInFrontOfItWhateverTheyHold()
+    {
+        // Water at the near end of its chunk, right behind a chunk that holds a tall wall of glass, whose center is farther.
+        ChunkVertex[] water = [Vertex(14, 0, 31), Vertex(18, 0, 31), Vertex(18, 4, 31), Vertex(14, 4, 31)];
+        ChunkVertex[] glass = [Vertex(0, 0, 1), Vertex(32, 0, 1), Vertex(32, 32, 1), Vertex(0, 32, 1)];
+        uint[] faces = [0, 1, 2, 0, 2, 3];
+        ChunkSectionId behind = default, front = default;
+        _scene.Look(WorldPosition.FromBlocks(16, 2, 34));
+        _scene.Extract(e =>
+        {
+            ChunkGroupId group = e.Chunks.CreateGroup(WorldTransform.Identity);
+            front = e.Chunks.AddSection(group, new SectionOrigin(0, 0, 1), new ChunkSectionGeometry(glass, [], [], faces));
+            behind = e.Chunks.AddSection(group, default, new ChunkSectionGeometry(water, [], [], faces));
+        });
+        Assert.Equal([behind.Index, front.Index], [.. _scene.Chunks.Candidates.ToArray().OrderBy(c => c.Rank).Select(c => (int)c.Slot)]);
+    }
+
+    [Fact]
     public void TheVisibilityGraphKeepsSectionsBehindAWallFromTheGpu()
     {
         (ChunkVertex[] vertices, uint[] indices) = ChunkScene.Box(Vector3.Zero, new Vector3(32));

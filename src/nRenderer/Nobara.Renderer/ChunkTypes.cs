@@ -109,7 +109,7 @@ public enum ChunkCategory
     /// <summary>Cut-out faces, such as leaves: opaque where they are drawn, cut by alpha testing in the shader, drawn without sorting.</summary>
     Cutout,
 
-    /// <summary>Transparent faces, such as water and glass: sorted from back to front in each section, sections from the farthest to the nearest.</summary>
+    /// <summary>Transparent faces, such as water and glass: drawn from back to front, in each section and from one section to the next.</summary>
     Transparent,
 }
 
