@@ -244,6 +244,48 @@ public sealed class ManifestReaderTests
     }
 
     [Fact]
+    public void Reads_a_repository_file()
+    {
+        const string text = """
+            <NobaraRepository format="1">
+              <Name>Example Kit</Name>
+              <Engine path="../engine/" />
+              <Repository path="..\example-ui" />
+              <Repository path="../example-sky" />
+            </NobaraRepository>
+            """;
+        var diagnostics = new DiagnosticBag();
+
+        RepositoryManifest? repository = RepositoryManifestReader.Read(text, "repository.nobara", diagnostics);
+
+        Assert.Empty(diagnostics.Items);
+        Assert.NotNull(repository);
+        Assert.Equal("repository.nobara", repository.File);
+        Assert.Equal("Example Kit", repository.Name);
+        Assert.Equal("../engine", repository.Engine.Path);
+        Assert.Equal(["../example-ui", "../example-sky"], repository.Repositories.Select(r => r.Path));
+        Assert.Equal(4, repository.Repositories[0].Location.Line);
+    }
+
+    [Theory]
+    [InlineData("<Engine path=\"../engine\" />", "NRC102")]
+    [InlineData("<Name>Kit</Name>", "NRC102")]
+    [InlineData("<Name>Kit</Name><Engine />", "NRC102")]
+    [InlineData("<Name>a/b</Name><Engine path=\"../engine\" />", "NRC104")]
+    [InlineData("<Name>Kit.</Name><Engine path=\"../engine\" />", "NRC104")]
+    [InlineData("<Name>Kit</Name><Engine path=\"../engine\" /><Engine path=\"../other\" />", "NRC103")]
+    [InlineData("<Name>Kit</Name><Engine path=\"../engine\" /><Repository path=\"../ui\" /><Repository path=\"../ui/\" />", "NRC103")]
+    [InlineData("<Name>Kit</Name><Engine path=\"../engine\" /><Repository />", "NRC102")]
+    [InlineData("<Name>Kit</Name><Engine path=\"../engine\" /><Modules />", "NRC101")]
+    public void Reports_an_invalid_repository_file(string body, string code)
+    {
+        var diagnostics = new DiagnosticBag();
+
+        Assert.Null(RepositoryManifestReader.Read($"<NobaraRepository format=\"1\">{body}</NobaraRepository>", "repository.nobara", diagnostics));
+        Expect.Error(diagnostics.Items, code);
+    }
+
+    [Fact]
     public void Reads_an_engine_file()
     {
         const string text = """

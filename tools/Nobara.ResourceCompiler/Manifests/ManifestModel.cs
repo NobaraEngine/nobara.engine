@@ -405,6 +405,32 @@ public sealed class ProjectManifest
     public Location Location { get; init; } = null!;
 }
 
+/// <summary>The content of <c>repository.nobara</c>: a repository of modules, and the clones it builds against.</summary>
+public sealed class RepositoryManifest
+{
+    /// <summary>Gets the path of the file the manifest was read from.</summary>
+    public string File { get; init; } = string.Empty;
+
+    /// <summary>Gets the name of the repository, which names its solution.</summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>Gets the clone of the engine that the modules build against.</summary>
+    public RepositoryClone Engine { get; init; } = null!;
+
+    /// <summary>Gets the clones of the other module repositories that the modules use.</summary>
+    public IReadOnlyList<RepositoryClone> Repositories { get; init; } = Array.Empty<RepositoryClone>();
+}
+
+/// <summary>A clone that a module repository builds against.</summary>
+public sealed class RepositoryClone
+{
+    /// <summary>Gets the folder of the clone, relative to the file that names it.</summary>
+    public string Path { get; init; } = string.Empty;
+
+    /// <summary>Gets the position of the declaration.</summary>
+    public Location Location { get; init; } = null!;
+}
+
 /// <summary>A phase of the loop.</summary>
 public sealed class LoopPhase
 {

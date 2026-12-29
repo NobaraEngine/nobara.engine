@@ -164,8 +164,9 @@ where NuGet copies it. The plugin loads it with
 ## Manifests and distributions
 
 `ModuleManifestReader`, `ProjectManifestReader`, `EngineManifestReader`, and
-`BuildManifestReader` read and validate the four files; `ManifestCompiler`
-compiles a module manifest and a distribution manifest. The module manifest
+`BuildManifestReader` read and validate the four files of a game;
+`RepositoryManifestReader` reads the [`repository.nobara`](../../docs/reference/formats/repository-nobara.md)
+file of a module repository. `ManifestCompiler` compiles a module manifest and a distribution manifest. The module manifest
 reader is also compiled into `Nobara.Sdk`, so the format has one definition.
 `AboutImages` reads the logo and the banner of a module and checks them.
 
