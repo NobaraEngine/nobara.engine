@@ -37,6 +37,13 @@ public sealed class ModuleRepositoryTests : IDisposable
         return _workspace;
     }
 
+    private GameFolder Game(params (string Id, string Path)[] overrides) => _workspace.Written("game/project.nobara", $"""
+        <NobaraProject format="1"><Id>example.game</Id><Name>Example</Name><Version>0.1.0</Version>
+          <Modules>{string.Concat(overrides.Select(o => $"""<Package id="{o.Id}" version="^1.0" />"""))}</Modules>
+          <Overrides>{string.Concat(overrides.Select(o => $"""<Project id="{o.Id}" path="{o.Path}" />"""))}</Overrides>
+        </NobaraProject>
+        """);
+
     private CliResult Generate(string folder, params string[] options) => GameFolder.RunIn(Full(folder), ["generate", .. options]);
 
     private void Refused(string folder, params string[] words)
@@ -204,5 +211,53 @@ public sealed class ModuleRepositoryTests : IDisposable
         Repository("kit", "Example Kit").Module("kit/src/Crates/example.crates", "example.crates", Depends("example.widgets", optional: true));
 
         Refused("kit", Full("kit/src/Crates/example.crates/module.nobara") + "(1,", "error NCLI007: module 'example.crates' depends on 'example.widgets'", Full("engine"));
+    }
+
+    [Fact]
+    public void A_game_uses_a_module_of_a_repository_and_its_engine()
+    {
+        Game(("example.widgets", "../ui/src/Widgets/example.widgets"), ("nobara.event", "../engine/src/nEvent/nobara.event"));
+
+        CliResult result = Generate("game");
+
+        Assert.True(result.ExitCode == 0, result.ToString());
+        string solution = _workspace.Read("game/Example.slnx");
+        Assert.Contains("  <Folder Name=\"/Example UI/\">\n    <Project Path=\"../ui/src/Widgets/example.widgets/example.widgets.csproj\" />\n  </Folder>", solution, StringComparison.Ordinal);
+        Assert.Contains("  <Folder Name=\"/engine/\">\n    <Project Path=\"../engine/src/nEvent/nobara.event/nobara.event.csproj\" />\n  </Folder>", solution, StringComparison.Ordinal);
+
+        // The projects of the repository and of the engine read the maps of their own clones.
+        Assert.True(_workspace.Exists("ui/obj/nobara/modules.props"));
+        Assert.True(_workspace.Exists("engine/obj/nobara/modules.props"));
+    }
+
+    [Fact]
+    public void A_game_without_an_engine_override_builds_against_the_engine_of_the_repository()
+    {
+        _workspace.Module("ui/src/Icons/example.icons", "example.icons");
+        Game(("example.icons", "../ui/src/Icons/example.icons"));
+
+        CliResult result = Generate("game");
+
+        Assert.True(result.ExitCode == 0, result.ToString());
+        Assert.Contains("engine/src/Core/Nobara.Core/Nobara.Core.csproj</NobaraCoreProject>", _workspace.Read("game/obj/nobara/modules.props"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Refuses_a_game_and_a_module_repository_on_two_clones_of_the_engine()
+    {
+        Engine("other");
+        Game(("example.widgets", "../ui/src/Widgets/example.widgets"), ("nobara.event", "../other/src/nEvent/nobara.event"));
+
+        Refused("game", Full("game/project.nobara") + "(", "error NCLI008: the game builds against two clones of the engine", $"'{Full("other")}'", $"'{Full("engine")}'");
+    }
+
+    [Fact]
+    public void Refuses_a_module_that_a_repository_builds_from_another_folder()
+    {
+        Repository("kit", "Example Kit", extra: """<Repository path="../ui" />""").Module("kit/src/Crates/example.crates", "example.crates", Depends("example.widgets"));
+        Repository("fork", "Example UI").Module("fork/src/Widgets/example.widgets", "example.widgets");
+        Game(("example.crates", "../kit/src/Crates/example.crates"), ("example.widgets", "../fork/src/Widgets/example.widgets"));
+
+        Refused("game", "error NCLI008: the game builds module 'example.widgets'", $"'{Full("fork/src/Widgets/example.widgets")}'", $"'{Full("ui/src/Widgets/example.widgets")}'");
     }
 }

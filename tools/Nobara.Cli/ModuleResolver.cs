@@ -53,7 +53,15 @@ internal sealed class Resolution
     /// <summary>Gets the root of a clone of the engine that an override points into, or <see langword="null"/>.</summary>
     public string? EngineRoot { get; init; }
 
+    /// <summary>Gets the module repositories that overrides point into, each with the clones it builds against.</summary>
+    public IReadOnlyList<RepositoryGraph> Repositories { get; init; } = [];
+
     public ResolvedModule? Find(string id) => Modules.FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Finds the module repository that holds a folder, or <see langword="null"/>.</summary>
+    public SourceRepository? RepositoryOf(string folder) => Repositories
+        .SelectMany(g => g.Repositories)
+        .FirstOrDefault(r => folder.StartsWith(r.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -154,7 +162,8 @@ internal sealed class ModuleResolver
             return null;
         }
 
-        return new Resolution { Modules = _modules.Values.ToList(), EngineRoot = FindEngineRoot() };
+        (string? engineRoot, List<RepositoryGraph> repositories) = FindClones();
+        return _diagnostics.HasErrors ? null : new Resolution { Modules = _modules.Values.ToList(), EngineRoot = engineRoot, Repositories = repositories };
     }
 
     private void AddOverride(ProjectOverride entry, bool transitive) =>
@@ -312,18 +321,88 @@ internal sealed class ModuleResolver
             + (upper?.Text ?? string.Empty) + (upper is null ? ")" : upperInclusive ? "]" : ")");
     }
 
-    // The clone of the engine that an override points into: the folder above
-    // it that holds the project of the core.
-    private string? FindEngineRoot()
+    // The clones that the overrides point into: the engine, and the module
+    // repositories. A project outside the game reads the module map of its own
+    // clone, so every clone must agree with the game on where a module is:
+    // otherwise the same module would be built from two folders.
+    private (string? EngineRoot, List<RepositoryGraph> Repositories) FindClones()
     {
+        string? engine = null;
+        string engineSource = string.Empty;
+        var refused = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var repositories = new Dictionary<string, RepositoryGraph?>(StringComparer.OrdinalIgnoreCase);
         foreach (ResolvedModule module in _modules.Values.Where(m => m.Origin == ModuleOrigin.Override))
         {
-            for (DirectoryInfo? folder = new(module.Folder!); folder is not null; folder = folder.Parent)
+            Location at = _overrides[module.Id].Location;
+            if (CloneOf(module.Folder!) is not string root)
             {
-                if (File.Exists(Path.Combine(folder.FullName, "src", "Core", "Nobara.Core", "Nobara.Core.csproj")))
+                continue;
+            }
+
+            string source = $"the override of '{module.Id}'";
+            string engineRoot = root;
+            if (!EngineClone.Is(root))
+            {
+                if (repositories.ContainsKey(root))
                 {
-                    return folder.FullName;
+                    continue;
                 }
+
+                RepositoryGraph? graph = RepositoryGraph.Load(root, _diagnostics);
+                repositories.Add(root, graph);
+                if (graph is null)
+                {
+                    continue;
+                }
+
+                source = $"'{graph.Own.Manifest!.File}', the repository of '{module.Id}'";
+                engineRoot = graph.Engine.Root;
+            }
+
+            if (engine is null)
+            {
+                engine = engineRoot;
+                engineSource = source;
+            }
+            else if (!RepositoryGraph.SameFolder(engine, engineRoot) && refused.Add(engineRoot))
+            {
+                _diagnostics.Error(CliCodes.OtherClone, $"the game builds against two clones of the engine: '{engine}', from {engineSource}, and '{engineRoot}', from {source}; every override and every module repository must use the same clone", at);
+            }
+        }
+
+        List<RepositoryGraph> graphs = repositories.Values.OfType<RepositoryGraph>().ToList();
+        if (!_diagnostics.HasErrors)
+        {
+            CheckFolders(graphs);
+        }
+
+        return (engine, graphs);
+    }
+
+    private void CheckFolders(List<RepositoryGraph> graphs)
+    {
+        var refused = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (RepositoryGraph graph in graphs)
+        {
+            foreach (RepositoryModule module in graph.Modules)
+            {
+                if (_modules.TryGetValue(module.Manifest.Id, out ResolvedModule? used) && used.Folder is { } folder
+                    && !RepositoryGraph.SameFolder(folder, module.Folder) && refused.Add(module.Manifest.Id))
+                {
+                    _diagnostics.Error(CliCodes.OtherClone, $"the game builds module '{used.Id}' from '{folder}', but the module repository '{graph.Own.Manifest!.Name}' builds it from '{module.Folder}'", _overrides.GetValueOrDefault(used.Id)?.Location ?? used.Manifest.Location);
+                }
+            }
+        }
+    }
+
+    // The nearest folder above a module that is a clone of the engine or a module repository.
+    private static string? CloneOf(string folder)
+    {
+        for (DirectoryInfo? parent = new(folder); parent is not null; parent = parent.Parent)
+        {
+            if (EngineClone.Is(parent.FullName) || RepositoryGraph.IsModuleRepository(parent.FullName))
+            {
+                return parent.FullName;
             }
         }
 
