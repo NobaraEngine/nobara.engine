@@ -12,3 +12,6 @@
 *.dll binary
 *.exe binary
 *.spv binary
+
+# Nobara resource files are XML documents.
+*.nof linguist-language=XML
