@@ -74,6 +74,11 @@ whose path is relative to the file. It serves to develop the engine and a
 game together. When an override points into a clone of the engine, the game
 also builds against the core of that clone.
 
+An override can also point into a clone of a [module
+repository](repository-nobara.md). The game must then use the clone of the
+engine that the repository names, and overrides each module that the module
+requires, those of the engine included.
+
 ## Known limitations
 
 - The detailed form of `<Modding>` is not defined; only `enabled` is read.

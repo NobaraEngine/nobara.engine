@@ -76,8 +76,11 @@ without case. `Project` is an absolute path, so write it from
 `$(MSBuildThisFileDirectory)`.
 
 [`nobara generate`](../../docs/reference/cli.md#nobara-generate) writes this
-file, for a game and for this repository. `obj/` is not tracked by Git, so
-each clone generates its own.
+file, for a game, for this repository, and for a [module
+repository](../../docs/reference/formats/repository-nobara.md). `obj/` is not
+tracked by Git, so each clone generates its own; in a module repository, the
+command also writes the map of the clones that the repository names. A project
+always reads the map of the clone that holds it, whichever solution builds it.
 
 ## The core
 
