@@ -86,6 +86,7 @@ public sealed class ResourceWatcherTests : IDisposable
             LogToConsole = false,
             LogToFile = false,
             LogSinks = [_log],
+            MinimumLogLevel = LogLevel.Debug,
         });
     }
 
@@ -104,6 +105,18 @@ public sealed class ResourceWatcherTests : IDisposable
             Assert.True(DateTime.UtcNow < limit, $"No log contains '{text}':{Environment.NewLine}{string.Join(Environment.NewLine, _log.Entries.Select(e => e.Message))}");
             Thread.Sleep(20);
         }
+    }
+
+    [Fact]
+    public void A_module_without_resources_makes_no_warning()
+    {
+        F.ResourceBundle installed = CompileNow();
+        using Engine engine = Load(installed);
+        using var watcher = new ResourceWatcher(engine, [new WatchedModule(ModuleId, Resources, []), new WatchedModule("example.empty", Path.Combine(_root, "none"), [])], _ => null);
+        watcher.Start();
+
+        Assert.Equal(LogLevel.Debug, _log.Entries.Single(e => e.Message.Contains("'example.empty'", StringComparison.Ordinal)).Level);
+        Assert.Contains(_log.Entries, e => e.Message.Contains("watching the resources of 1 modules", StringComparison.Ordinal));
     }
 
     [Fact]

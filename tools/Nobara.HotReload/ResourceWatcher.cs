@@ -77,7 +77,8 @@ public sealed class ResourceWatcher : IDisposable
         {
             if (!Directory.Exists(module.ResourcesDirectory))
             {
-                _engine.Logger.Warning($"Hot reload: the resources of '{module.Id}' are not watched: '{module.ResourcesDirectory}' does not exist.");
+                // Most modules have no resources: it is no fault.
+                _engine.Logger.Debug($"Hot reload: the resources of '{module.Id}' are not watched: '{module.ResourcesDirectory}' does not exist.");
                 continue;
             }
 
