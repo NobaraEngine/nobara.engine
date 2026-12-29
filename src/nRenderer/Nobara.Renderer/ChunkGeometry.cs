@@ -501,7 +501,7 @@ public sealed partial class ChunkGeometry
         MarkDirty(index);
     }
 
-    // Copies the geometry into pooled arrays, checks it, and computes its bounds and the centers of its transparent triangles.
+    // Copies the geometry into pooled arrays, checks it, computes its bounds, and prepares its transparent triangles.
     private PendingGeometry Copy(in ChunkSectionGeometry geometry)
     {
         ReadOnlySpan<ChunkVertex> vertices = geometry.Vertices;
