@@ -116,7 +116,9 @@ builds a target again when its stamp differs.
 
 ### Scenario runs
 
-`nobara test` reads every selected `scenario.nobara` before it runs one, and
+`nobara test` runs the scenarios of the [Nobara Scenarios
+Framework](../../docs/explanation/glossary.md#nobara-scenarios-framework). It
+reads every selected `scenario.nobara` before it runs one, and
 runs the scenarios one after the other. For a run, it chooses its ports by
 binding a UDP and a TCP socket of the loopback to the same port, all held
 until each port is chosen. It tries up to 4,096 ports for each, since
