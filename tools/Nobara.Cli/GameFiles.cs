@@ -14,6 +14,7 @@ internal sealed class GameFiles
     public const string EngineFile = "engine.nobara";
     public const string BuildFile = "build.nobara";
     public const string LockFile = "project.nobara.lock";
+    public const string RepositoryFile = "repository.nobara";
 
     private GameFiles(string root, ProjectManifest project)
     {
@@ -73,6 +74,10 @@ internal sealed class GameFiles
     public static ModuleManifest? ReadModule(string folder, DiagnosticBag diagnostics) =>
         ReadFile(folder, "module.nobara", ModuleManifestReader.Read, required: true, diagnostics);
 
+    /// <summary>Reads <c>repository.nobara</c> at the root of a module repository.</summary>
+    public static RepositoryManifest? ReadRepository(string root, DiagnosticBag diagnostics) =>
+        ReadFile(root, RepositoryFile, RepositoryManifestReader.Read, required: true, diagnostics);
+
     private static T? ReadFile<T>(string folder, string name, Func<string, string, DiagnosticBag, T?> read, bool required, DiagnosticBag diagnostics)
         where T : class
     {
@@ -122,6 +127,6 @@ internal static class Names
         return result.Length > 0 && !char.IsAsciiDigit(result[0]) ? result : new string(fallback.Where(c => char.IsAsciiLetterOrDigit(c) || c == '.').ToArray());
     }
 
-    /// <summary>A path relative to a folder, with forward slashes.</summary>
+    /// <summary>A path relative to a folder, with forward slashes; the full path when it is on another drive.</summary>
     public static string Relative(string folder, string path) => Path.GetRelativePath(folder, path).Replace('\\', '/');
 }

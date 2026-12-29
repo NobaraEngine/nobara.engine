@@ -87,7 +87,8 @@ internal sealed class GameFolder : IDisposable
         }
     }
 
-    private GameFolder Written(string path, string content)
+    /// <summary>Writes a file and returns the folder.</summary>
+    public GameFolder Written(string path, string content)
     {
         Write(path, content);
         return this;

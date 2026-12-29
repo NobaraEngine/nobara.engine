@@ -25,8 +25,9 @@ internal static class CommandLine
 
         Commands:
           generate              Generate the solution, the module map, the lock file, and
-                                the entry assembly of the game; in the engine repository,
-                                the solution and the module map.
+                                the entry assembly of the game; in the engine repository
+                                or in a module repository (repository.nobara), the
+                                solution and the module map.
           build [target]        Build a target of build.nobara, or every target, into
                                 out/<target>/, and pack it into out/<target>.zip.
           package [target]      Pack a built target, or every target, into out/<target>.zip.
