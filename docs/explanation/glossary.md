@@ -1688,6 +1688,13 @@ drawing](#debug-drawing). It also defines the resource types `Shader`,
 `Material`, `Mesh`, and `Texture`, and creates their GPU objects. See [its
 module sheet](../../src/nRenderer/README.md).
 
+### Nobara Scenarios Framework
+
+The system that describes, runs, and checks the [scenarios](#scenario) of a
+game: the `scenario.nobara` format, the command `nobara test` that runs
+them, and the report it writes. See [Write an automated
+scenario](../guides/write-an-automated-scenario.md).
+
 ### Nobara.Sdk
 
 The MSBuild SDK that reads the manifest of a module and generates its version
@@ -2195,8 +2202,9 @@ the layout.
 
 An automated check of a game: builds to check, then processes of its built
 targets to start, with what their output and their measures must show.
-`nobara test` runs the scenarios of the folder `scenarios/` of a game. See
-[the `scenario.nobara` reference](../reference/formats/scenario-nobara.md).
+`nobara test` runs the scenarios of the folder `scenarios/` of a game, with
+the [Nobara Scenarios Framework](#nobara-scenarios-framework). See [the
+`scenario.nobara` reference](../reference/formats/scenario-nobara.md).
 
 ### Scheduled task
 
