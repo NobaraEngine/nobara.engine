@@ -39,6 +39,7 @@ public sealed partial class ChunkGeometry
     private Candidate[] _candidates = new Candidate[256];
     private int _candidateCount;
     private float[] _transparentKeys = new float[64];
+    private float[] _transparentChunks = new float[64];
     private int[] _transparentItems = new int[64];
     private int _transparentCount;
     private TransparentFaces?[] _sortFaces = new TransparentFaces?[64];
@@ -703,6 +704,7 @@ public sealed partial class ChunkGeometry
                 continue;
             }
 
+            int firstTransparent = _transparentCount;
             VisibilityGraph graph = group.Graph!;
             if (VisibilityGraph && graph.Search(new SectionOrigin(group.ChunkX, group.ChunkY, group.ChunkZ), _connectivity))
             {
@@ -720,6 +722,8 @@ public sealed partial class ChunkGeometry
                     Consider(section, ref group, ref sorts);
                 }
             }
+
+            OrderSections(firstTransparent, _transparentCount - firstTransparent);
         }
 
         if (sorts == 1)
@@ -755,6 +759,22 @@ public sealed partial class ChunkGeometry
         }
     }
 
+    // The sections of a group are cubes of one grid: from the farthest center to the nearest, none is drawn before one
+    // that it can hide. The centers of their contents do not tell that, but place a small group among the sections of
+    // another one: the group keeps the places that they give, and fills them in the order of its cubes.
+    [HotPath]
+    private void OrderSections(int start, int count)
+    {
+        Span<float> keys = _transparentKeys.AsSpan(start, count);
+        _transparentChunks.AsSpan(start, count).Sort(_transparentItems.AsSpan(start, count));
+        keys.Sort();
+        for (int i = 1; i < count; i++)
+        {
+            // Two equal keys could change places when all the groups are sorted.
+            keys[i] = Math.Max(keys[i], MathF.BitIncrement(keys[i - 1]));
+        }
+    }
+
     [HotPath]
     private void Consider(int index, ref GroupSlot group, ref int sorts)
     {
@@ -773,10 +793,12 @@ public sealed partial class ChunkGeometry
             if (_transparentCount == _transparentKeys.Length)
             {
                 Array.Resize(ref _transparentKeys, _transparentKeys.Length * 2);
+                Array.Resize(ref _transparentChunks, _transparentKeys.Length);
                 Array.Resize(ref _transparentItems, _transparentKeys.Length);
             }
 
             _transparentKeys[_transparentCount] = -Vector3.Transform(center - camera, group.Basis).LengthSquared();
+            _transparentChunks[_transparentCount] = -Vector3.DistanceSquared(new Vector3(WorldPosition.ChunkSize / 2f), camera);
             _transparentItems[_transparentCount] = _candidateCount;
             _transparentCount++;
             if (slot.TransparentStart < 0 || faces.NeedsSort(camera, center, _resortDistance, _resortAngle))

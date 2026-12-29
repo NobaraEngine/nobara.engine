@@ -510,11 +510,13 @@ late (`CulledFrame`).
 #### Transparent faces
 
 Each section keeps its transparent triangles on the CPU and sorts them from
-the farthest to the nearest, in jobs, when the direction from the section to
-the camera has turned by `TransparentResortAngle` degrees (5 by default),
-and the camera has moved by at least `TransparentResortDistance` blocks (0.5
-by default). Sections are drawn from the farthest to the nearest. Cut-out
-faces are not sorted.
+back to front, in jobs, by the planes that separate them, when the direction
+from the section to the camera has turned by `TransparentResortAngle` degrees
+(5 by default), and the camera has moved by at least
+`TransparentResortDistance` blocks (0.5 by default). The sections of a group
+are drawn from the farthest chunk to the nearest. Cut-out faces are not sorted.
+See [why planes and not
+distances](../../docs/explanation/chunk-geometry.md#sorted-transparency).
 
 #### Drawing chunk geometry in a pipeline
 
@@ -697,14 +699,19 @@ warning and need a restart.
   the shaders of the engine. That check covers the GLSL, not the bindings:
   resources of different classes may share a binding number, which Vulkan
   does not allow within a descriptor set.
-- Chunk geometry: the shared buffers never shrink. Transparent faces are
-  sorted by the centers of their triangles, which does not order faces that
-  cross. The visibility graph covers the box of the sections of a group, one
-  chunk wider: a group spread over a huge box is slow to search (turn it off
-  with `VisibilityGraph`). The depth pyramid of the previous frame may hide,
-  for one frame, a section that the camera uncovers. No debug window shows
-  the statistics: nDebug depends on nRenderer, so nRenderer cannot have a
-  window of its own; read them with `ChunkGeometry.Statistics`.
+- Chunk geometry: the shared buffers never shrink. Transparent faces are never
+  cut: faces that cross, or that each hide a part of the next one all around,
+  have no right order, and more than 64 faces that no plane separates are
+  sorted by the distance of their centers. Two groups that overlap are sorted
+  by the distance of the centers of their sections. Until a section is sorted
+  again, the order of two faces may be wrong if the camera has crossed the
+  plane between them. The visibility graph covers
+  the box of the sections of a group, one chunk wider: a group spread over a
+  huge box is slow to search (turn it off with `VisibilityGraph`). The depth
+  pyramid of the previous frame may hide, for one frame, a section that the
+  camera uncovers. No debug window shows the statistics: nDebug depends on
+  nRenderer, so nRenderer cannot have a window of its own; read them with
+  `ChunkGeometry.Statistics`.
 - Textures are PNG files only, uploaded uncompressed in RGBA 8 bits; there
   is no animated texture.
 - glTF animations, skins, morph targets, and the materials of the file are
