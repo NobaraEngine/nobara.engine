@@ -1,7 +1,9 @@
 # The `scenario.nobara` file
 
 This page is the reference for `scenario.nobara`, the file that describes an
-automated scenario of a game: what to build, which processes to start, and
+automated scenario of a game for the [Nobara Scenarios
+Framework](../../explanation/glossary.md#nobara-scenarios-framework):
+what to build, which processes to start, and
 what their output and their measures must show. Each scenario is a folder of
 `scenarios/` at the root of the game, named after the scenario, that holds
 this file. [`nobara test`](../cli.md#nobara-test-scenario) reads it; it is

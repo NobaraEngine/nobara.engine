@@ -8,6 +8,9 @@ measure, and stays within a budget of its tick. The excerpts of steps 1 and
 the tests of the tool build and test; those of steps 4 and 5 are
 illustrations.
 
+Scenarios, their format, and the command that runs them form the [Nobara
+Scenarios Framework](../explanation/glossary.md#nobara-scenarios-framework).
+
 Prerequisites:
 
 - a game whose `build.nobara` has a server target, here `server`;

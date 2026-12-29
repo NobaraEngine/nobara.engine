@@ -141,7 +141,8 @@ been built.
 
 ## `nobara test [scenario…]`
 
-Runs the scenarios of the game: each folder of `scenarios/` that holds a
+Runs the scenarios of the game with the [Nobara Scenarios
+Framework](../explanation/glossary.md#nobara-scenarios-framework): each folder of `scenarios/` that holds a
 [`scenario.nobara`](formats/scenario-nobara.md) file, in the order of their
 names, or those named. A name can hold `*`, which stands for any text:
 `nobara test 0*` runs `01-boot` and `02-loop`. The guide [Write an automated
