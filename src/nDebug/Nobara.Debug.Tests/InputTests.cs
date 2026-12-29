@@ -88,6 +88,34 @@ public sealed class InputTests : IDisposable
     }
 
     [Fact]
+    public void Two_windows_with_the_same_title_have_their_own_entry_in_the_menu()
+    {
+        using Engine engine = _harness.Start();
+        var options = new DebugWindowOptions { Title = "Twins", Open = false };
+        DebugWindow first = _harness.Debug.AddWindow(_harness.GameModule.Context, options, new DelegateWindow());
+        DebugWindow second = _harness.Debug.AddWindow(_harness.GameModule.Context, options, new DelegateWindow());
+        _harness.Debug.IsOpen = true;
+        _harness.Frame(engine, 2);
+
+        // Dear ImGui draws a warning over an entry whose identifier another one has.
+        _harness.MoveTo(30, 8).Frame(engine);
+        _harness.Click(30, 8).Frame(engine, 3);
+        var commands = new List<int>();
+        for (float y = 30; y < 100; y += 5)
+        {
+            _harness.MoveTo(40, y).Frame(engine, 3);
+            commands.Add(_harness.Ui.Pass!.CommandCount);
+        }
+
+        Assert.Single(commands.Distinct());
+
+        // The last entry is the one of the second window.
+        _harness.MoveTo(40, 85).Frame(engine);
+        _harness.Click(40, 85).Frame(engine, 3);
+        Assert.Equal((false, true), (first.IsOpen, second.IsOpen));
+    }
+
+    [Fact]
     public void Without_anything_to_show_nDebug_lets_the_input_through()
     {
         using Engine engine = _harness.Start();

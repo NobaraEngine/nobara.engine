@@ -429,7 +429,13 @@ internal sealed class DebugUi : IDebugUi, IInputLayerHandler, IPhaseHandler, IDi
             for (int i = 0; i < _windows.Count; i++)
             {
                 DebugWindow window = _windows[i];
-                if (window.Kind == DebugWindowKind.Tool && !window.IsRemoved && IsActive(window) && ImGui.MenuItem(window.Title, string.Empty, window.IsOpen))
+                if (window.Kind != DebugWindowKind.Tool || window.IsRemoved || !IsActive(window))
+                {
+                    continue;
+                }
+
+                // Two modules may use the same title: the module then tells the entries apart.
+                if (ImGui.MenuItem(window.Label, HasTwin(window) ? window.Module.Module.Id : string.Empty, window.IsOpen))
                 {
                     window.IsOpen = !window.IsOpen;
                 }
@@ -445,6 +451,21 @@ internal sealed class DebugUi : IDebugUi, IInputLayerHandler, IPhaseHandler, IDi
         }
 
         ImGui.EndMainMenuBar();
+    }
+
+    // Returns whether another entry of the menu has the same title.
+    private bool HasTwin(DebugWindow window)
+    {
+        for (int i = 0; i < _windows.Count; i++)
+        {
+            DebugWindow other = _windows[i];
+            if (other != window && other.Kind == DebugWindowKind.Tool && !other.IsRemoved && IsActive(other) && other.Title == window.Title)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void Draw(DebugWindow window)
