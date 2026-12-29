@@ -199,6 +199,44 @@ public sealed class LoadingTests : IDisposable
     }
 
     [Fact]
+    public void ATicketTakesBackAChunkWithAMultiBlockFromASystemThatDoesNotReadTheChunks()
+    {
+        var system = new OneShot();
+        _harness.ConfigureOwner = probe =>
+        {
+            probe.Loading.AddProvider(probe.Context, new DoorProvider(probe));
+            probe.Context.Resolve<ITickSchedule>().AddSystem(probe.Context, "example.world.moves", TickStages.Late, system, new TickSystemOptions());
+        };
+        using Engine engine = _harness.Start();
+        _harness.Tick(engine, 2);
+        Probe probe = _harness.Owner;
+        Assert.True(probe.Worlds.TryGetTerrain(DimensionId.Default, out Grid? terrain));
+        var origin = new ChunkCoordinate(0, 0, 0);
+        var second = new ChunkCoordinate(1, 0, 0);
+        ChunkTicket first = probe.Loading.AddTicket(probe.Context, terrain!, origin, TicketLevel.Loaded);
+        RunUntil(engine, () => probe.Loading.PendingChunks == 0);
+        first.Dispose();
+        _harness.Tick(engine);
+        Assert.Equal(new ChunkStatus(ChunkLoadState.Loaded, null), probe.Loading.GetStatus(terrain!, second));
+
+        ChunkTicket? back = null;
+        system.Next = () => back = probe.Loading.AddTicket(probe.Context, terrain!, origin, TicketLevel.Loaded);
+        _harness.Tick(engine, 2);
+
+        Assert.NotNull(back);
+        Assert.Equal(new ChunkStatus(ChunkLoadState.Loaded, TicketLevel.Loaded), probe.Loading.GetStatus(terrain!, second));
+
+        // Taken and left before the loader runs: nothing is held.
+        system.Next = () =>
+        {
+            back!.Dispose();
+            probe.Loading.AddTicket(probe.Context, terrain!, origin, TicketLevel.Loaded).Dispose();
+        };
+        _harness.Tick(engine, 2);
+        Assert.Equal(new ChunkStatus(ChunkLoadState.Loaded, null), probe.Loading.GetStatus(terrain!, second));
+    }
+
+    [Fact]
     public void ScheduledTicksFollowTheClockAndWaitWhileTheDimensionIsFrozen()
     {
         var ticks = new List<BlockTick>();
@@ -621,6 +659,20 @@ public sealed class LoadingTests : IDisposable
         {
             states[31] = _origin;
             if (request.Chunk.X > 0) states[0] = _part;
+        }
+    }
+
+    /// <summary>A tick system that declares no access, and runs an action once.</summary>
+    private sealed class OneShot : ITickSystem
+    {
+        public Action? Next { get; set; }
+
+        [HotPath]
+        public void Run(in TickTime time)
+        {
+            Action? next = Next;
+            Next = null;
+            next?.Invoke();
         }
     }
 
