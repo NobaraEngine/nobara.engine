@@ -114,10 +114,24 @@ default, and each can be turned off.
 
 Transparent faces are blended, so they must be drawn from back to front.
 nRenderer keeps the transparent triangles of each section on the CPU and
-sorts them by the distance of their centers to the camera, in jobs, then
-sends the sorted indices. Sorting at every frame would cost a lot for nothing:
-a section is sorted again only when the direction from it to the camera has
-turned by a few degrees, or, near the camera, when the camera has moved by
-some distance. Sections themselves are drawn from the farthest to the
-nearest, an order the CPU computes at every frame. Cut-out faces are not
-sorted: they are opaque where they are drawn.
+sorts them in jobs, then sends the sorted indices.
+
+The distance from the camera to a face does not tell which of two faces hides
+the other: the center of a large pane of glass may be farther than the center
+of the water right behind it, which would then be blended over the pane. A
+plane that separates them does tell: what is on the side of the camera is
+drawn last. The first sort of a section splits its faces with planes across
+the axes, preferably those between two layers of blocks, until no plane is
+left that cuts no face. This tree serves every camera: each later sort only
+walks it, beyond each plane first, in a time that grows with the number of
+faces. No face is cut, so sorting adds no triangle. The few faces that no
+plane separates together are compared two by two; more than 64 of them are
+sorted by the distance of their centers.
+
+Sorting at every frame would cost a lot for nothing: a section is sorted again
+only when the direction from it to the camera has turned by a few degrees, or,
+near the camera, when the camera has moved by some distance. The sections of a
+group are drawn from the farthest chunk to the nearest, an order the CPU
+computes at every frame: chunks are cubes of one grid, so the centers of the
+cubes order them, whatever they hold. Cut-out faces are not sorted: they are
+opaque where they are drawn.
