@@ -223,7 +223,9 @@ internal sealed class SaveGame : IDisposable
         List<ChunkCoordinate> loaded = _tickets.Select(t => t.Chunk).ToList();
         foreach (ChunkTicket ticket in _tickets) ticket.Dispose();
         _tickets.Clear();
-        Harness.TickUntil(Engine, () => loaded.TrueForAll(c => !Terrain.Storage.TryGetChunk(c, out _)));
+
+        // The delay may be thousands of ticks, and a yield takes a whole time slice on a busy machine.
+        Harness.TickUntil(Engine, () => loaded.TrueForAll(c => !Terrain.Storage.TryGetChunk(c, out _)), ticksPerYield: 64);
 
         // Their entities leave at the start of the next frame.
         Tick();
