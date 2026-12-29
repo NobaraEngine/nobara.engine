@@ -71,7 +71,17 @@ internal static class SingleBlockMesher
             Place(input, visuals, default, state);
         }
 
-        work.Mesher.Mesh(input, visuals, work.Output);
+        // The copy then serves chunks again.
+        input.IsAlone = true;
+        try
+        {
+            work.Mesher.Mesh(input, visuals, work.Output);
+        }
+        finally
+        {
+            input.IsAlone = false;
+        }
+
         input.Instances.Clear();
         return Split(work.Output, visuals);
     }

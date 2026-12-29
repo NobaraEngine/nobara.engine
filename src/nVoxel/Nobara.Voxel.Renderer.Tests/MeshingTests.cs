@@ -191,7 +191,7 @@ public sealed class MeshingTests : IDisposable
         var models = new Dictionary<ChunkCoordinate, ChunkVertex[]>();
         _harness.Start();
         _harness.Settle();
-        _harness.Remesher.Applied = (_, chunk, output) => models[chunk] = [.. output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveZ && v.Position.Z == 4.5f)];
+        _harness.Remesher.Applied = (_, chunk, output) => models[chunk] = [.. output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveZ && v.Corner().Z == 4.5f)];
         Grid terrain = _harness.Terrain;
 
         // The bench covers (31, 0, 4) and (32, 0, 4): its model, two blocks wide, goes out of the chunk of its origin.
@@ -199,7 +199,7 @@ public sealed class MeshingTests : IDisposable
         _harness.Frame(2);
 
         Assert.Equal(4, models[new ChunkCoordinate(0, 0, 0)].Length);
-        Assert.Contains(models[new ChunkCoordinate(0, 0, 0)], v => v.Position == new Vector3(33, 0.5f, 4.5f));
+        Assert.Contains(models[new ChunkCoordinate(0, 0, 0)], v => v.Corner() == new Vector3(33, 0.5f, 4.5f));
         Assert.False(models.TryGetValue(new ChunkCoordinate(1, 0, 0), out ChunkVertex[]? other) && other.Length > 0);
     }
 
@@ -213,7 +213,7 @@ public sealed class MeshingTests : IDisposable
         {
             if (chunk == new ChunkCoordinate(0, 0, 0))
             {
-                models.AddRange(output.Vertices.ToArray().Where(v => v.Position.Y > 0));
+                models.AddRange(output.Vertices.ToArray().Where(v => v.Corner().Y > 0));
             }
         };
         Grid terrain = _harness.Terrain;
@@ -225,12 +225,12 @@ public sealed class MeshingTests : IDisposable
         _harness.Frame(2);
 
         // The square faces south (+Z) in the reference orientation; a quarter turn clockwise seen from above makes it face west.
-        ChunkVertex[] north = [.. models.Where(v => v.Position.X < 6)];
-        ChunkVertex[] turned = [.. models.Where(v => v.Position.X > 6)];
+        ChunkVertex[] north = [.. models.Where(v => v.Corner().X < 6)];
+        ChunkVertex[] turned = [.. models.Where(v => v.Corner().X > 6)];
         Assert.All(north, v => Assert.Equal(ChunkNormal.PositiveZ, v.Normal));
-        Assert.All(north, v => Assert.Equal(4.5f, v.Position.Z));
+        Assert.All(north, v => Assert.Equal(4.5f, v.Corner().Z));
         Assert.All(turned, v => Assert.Equal(ChunkNormal.NegativeX, v.Normal));
-        Assert.All(turned, v => Assert.Equal(8.5f, v.Position.X));
+        Assert.All(turned, v => Assert.Equal(8.5f, v.Corner().X));
         Assert.Equal(ChunkCategory.Cutout, _harness.Meshing.GetVisual(east).Category);
     }
 
@@ -309,7 +309,7 @@ public sealed class MeshingTests : IDisposable
         {
             if (chunk == new ChunkCoordinate(0, 0, 0))
             {
-                top.AddRange(output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Position.Y > 0.5f));
+                top.AddRange(output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveY && v.Corner().Y > 0.5f));
             }
         };
         BlockType log = _harness.Probe.Blocks.Get("block:example.world.log");
@@ -321,8 +321,8 @@ public sealed class MeshingTests : IDisposable
         Assert.Equal(4, top.Count);
         Assert.All(top, v =>
         {
-            float u = v.Position.X - 4;
-            float w = v.Position.Z - 4;
+            float u = v.Corner().X - 4;
+            float w = v.Corner().Z - 4;
             Vector2 expected = quarterTurns switch
             {
                 0 => new Vector2(u, w),
@@ -347,8 +347,8 @@ public sealed class MeshingTests : IDisposable
         {
             if (chunk == new ChunkCoordinate(0, 0, 0))
             {
-                east.AddRange(output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveX && v.Position.Y > -0.5f));
-                west.AddRange(output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.NegativeX && v.Position.Y > -0.5f));
+                east.AddRange(output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.PositiveX && v.Corner().Y > -0.5f));
+                west.AddRange(output.Vertices.ToArray().Where(v => v.Normal == ChunkNormal.NegativeX && v.Corner().Y > -0.5f));
             }
         };
         BlockType log = _harness.Probe.Blocks.Get("block:example.world.log");
@@ -358,9 +358,9 @@ public sealed class MeshingTests : IDisposable
 
         // As on a block that is not turned: U toward -Z on the east face, toward +Z on the west face, V down.
         Assert.Equal(4, east.Count);
-        Assert.All(east, v => Assert.Equal(new Vector2(5 - v.Position.Z, 1 - v.Position.Y), v.TextureCoordinates));
+        Assert.All(east, v => Assert.Equal(new Vector2(5 - v.Corner().Z, 1 - v.Corner().Y), v.TextureCoordinates));
         Assert.Equal(4, west.Count);
-        Assert.All(west, v => Assert.Equal(new Vector2(v.Position.Z - 4, 1 - v.Position.Y), v.TextureCoordinates));
+        Assert.All(west, v => Assert.Equal(new Vector2(v.Corner().Z - 4, 1 - v.Corner().Y), v.TextureCoordinates));
     }
 
     [Fact]
