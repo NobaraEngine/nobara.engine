@@ -176,15 +176,16 @@ public sealed class SaveHarness : IDisposable
     /// <summary>Runs frames until a condition holds.</summary>
     /// <param name="engine">The engine.</param>
     /// <param name="condition">The condition.</param>
+    /// <param name="ticksPerYield">The ticks between two times that the other threads get the processor: more for a condition that waits for ticks rather than for them.</param>
     /// <exception cref="TimeoutException">It does not hold after 20 seconds.</exception>
-    public void TickUntil(Engine engine, Func<bool> condition)
+    public void TickUntil(Engine engine, Func<bool> condition, int ticksPerYield = 1)
     {
         var watch = Stopwatch.StartNew();
-        while (!condition())
+        for (int tick = 1; !condition(); tick++)
         {
             if (watch.ElapsedMilliseconds > 20_000) throw new TimeoutException("The condition did not hold in time.");
             Tick(engine);
-            Thread.Yield();
+            if (tick % ticksPerYield == 0) Thread.Yield();
         }
     }
 
