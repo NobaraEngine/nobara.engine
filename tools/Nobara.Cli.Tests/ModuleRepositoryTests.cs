@@ -2,6 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using Nobara.ResourceCompiler;
+
 namespace Nobara.Cli.Tests;
 
 /// <summary><c>nobara generate</c> in a module repository, and in a game that uses one.</summary>
@@ -259,5 +261,26 @@ public sealed class ModuleRepositoryTests : IDisposable
         Game(("example.crates", "../kit/src/Crates/example.crates"), ("example.widgets", "../fork/src/Widgets/example.widgets"));
 
         Refused("game", "error NCLI008: the game builds module 'example.widgets'", $"'{Full("fork/src/Widgets/example.widgets")}'", $"'{Full("ui/src/Widgets/example.widgets")}'");
+    }
+
+    [Fact]
+    public void A_target_is_out_of_date_when_a_contract_of_a_repository_module_changes()
+    {
+        Game(("example.widgets", "../ui/src/Widgets/example.widgets"), ("nobara.event", "../engine/src/nEvent/nobara.event"));
+        _workspace.Write("game/engine.nobara", """<NobaraEngine format="1" />""");
+        _workspace.Write("game/build.nobara", """<NobaraBuild format="1"><Target name="server"><Platform>win-x64</Platform><Side>server</Side></Target></NobaraBuild>""");
+        var diagnostics = new DiagnosticBag();
+        GameFiles files = GameFiles.Read(Full("game"), engine: true, build: true, diagnostics)!;
+        Resolution resolution = ModuleResolver.Resolve(files, null, new Reporter(TextWriter.Null, TextWriter.Null), diagnostics)!;
+        Assert.Empty(diagnostics.Items);
+        BuildStamp.Record(files, resolution, "server", development: false);
+        Assert.True(BuildStamp.IsUpToDate(files, resolution, "server", development: false));
+
+        // Another module of the repository is not an input of the game.
+        _workspace.Write("ui/src/Other/example.other/Other.cs", "class Other;");
+        Assert.True(BuildStamp.IsUpToDate(files, resolution, "server", development: false));
+
+        _workspace.Write("ui/src/Widgets/example.widgets.Contracts/Clicked.cs", "struct Clicked;");
+        Assert.False(BuildStamp.IsUpToDate(files, resolution, "server", development: false));
     }
 }
