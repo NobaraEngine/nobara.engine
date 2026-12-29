@@ -318,6 +318,11 @@ The first cell of the stream, beside the edge, is empty every other update as we
 the edge then holds more. Both are drawn as they are once the edge has given its share, so
 the top of the stream stays in place.
 
+**A volume that goes down.** When a tank empties, its top layer leaves small amounts over
+cells that are not full any more. What still has to fall is drawn as if it had fallen, so
+that no corner rises to the top of a block for a few drops. And where a layer lies on more
+of the same volume, its edge goes down to it instead of ending as a step.
+
 **No gap between chunks.** Two cells that share a corner read the same four cells, in
 their chunk or in the border of the copy, and compute in whole steps of 1/1024 of a block. They
 find the same height, whichever chunk they are in. For the streams of the mode `Volume`, the

@@ -278,6 +278,60 @@ public sealed class FluidGeometryTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheLastLayerOfAVolumeThatGoesDownMakesNoPeak()
+    {
+        using var scene = new FluidScene();
+        Fluid oil = scene.Fluid("oil");
+        scene.Pour([.. Box(28, 0, 4, 8, 1, 6, new FluidCell(oil, 200)), (new(30, 1, 6), new FluidCell(oil, 10)), (new(32, 1, 7), new FluidCell(oil, 3))]);
+
+        float[] heights = [.. scene.Drawn().Surface.Concat(scene.Drawn(1).Surface).SelectMany(c => c)];
+        Assert.All(heights, y => Assert.InRange(y, (200 / 255f) - Step, (210 / 255f) + Step));
+    }
+
+    [Theory]
+    [InlineData(29)]
+    [InlineData(30)]
+    [InlineData(31)]
+    [InlineData(32)]
+    public void AVolumeThatGoesDownIsAsSmoothAcrossTwoChunks(int y)
+    {
+        using var scene = new FluidScene();
+        Fluid oil = scene.Fluid("oil");
+        scene.Pour([.. Box(4, y - 2, 4, 8, 2, 6, new FluidCell(oil, 255)), .. Box(4, y, 4, 8, 1, 6, new FluidCell(oil, 200)), (new(6, y + 1, 6), new FluidCell(oil, 10)), (new(8, y + 1, 7), new FluidCell(oil, 3))]);
+
+        float[] heights = [.. new[] { scene.Drawn(0, 0), scene.Drawn(0, 1) }.SelectMany(c => c.Surface).SelectMany(c => c)];
+        Assert.NotEmpty(heights);
+        Assert.All(heights, height => Assert.InRange(height, y + (200 / 255f) - Step, y + (210 / 255f) + Step));
+    }
+
+    [Fact]
+    public void AFilmOnAWallBetweenTwoPoolsStaysAboveTheWall()
+    {
+        using var scene = new FluidScene();
+        Fluid oil = scene.Fluid("oil");
+        scene.Place("stone", [.. Enumerable.Range(4, 6).Select(z => new BlockCoordinate(10, 0, z))]);
+        scene.Pour([.. Box(6, 0, 4, 4, 1, 6, new FluidCell(oil, 255)), .. Box(11, 0, 4, 4, 1, 6, new FluidCell(oil, 255)), .. Box(10, 1, 4, 1, 1, 6, new FluidCell(oil, 20))]);
+
+        ILookup<(float X, float Z), float> surface = scene.Drawn().Surface;
+        Assert.All(new (float, float)[] { (10, 4), (11, 4), (10, 10), (11, 10) }, corner => Assert.Contains(surface[corner], y => MathF.Abs(y - 1 - (20 / 255f)) < Step));
+    }
+
+    [Fact]
+    public void TheEdgeOfALayerOnMoreOfTheSameVolumeGoesDownToItWithoutAStep()
+    {
+        using var scene = new FluidScene();
+        Fluid oil = scene.Fluid("oil");
+        scene.Pour([.. Box(29, 0, 4, 6, 1, 6, new FluidCell(oil, 255)), .. Box(29, 1, 4, 3, 1, 6, new FluidCell(oil, 40))]);
+
+        Geometry[] chunks = [scene.Drawn(), scene.Drawn(1)];
+        ILookup<(float X, float Z), float> surface = chunks.SelectMany(c => c.Surface).SelectMany(c => c.Select(y => (c.Key, Y: y))).ToLookup(c => c.Key, c => c.Y);
+        Assert.All(surface, corner => Assert.Single(corner.Distinct()));
+        Assert.Equal(1 + (40 / 255f), surface[(31, 7)].First(), Step);
+        Assert.All(Enumerable.Range(4, 7), z => Assert.Equal(1, surface[(32, z)].First()));
+        Assert.DoesNotContain(chunks.SelectMany(c => c.Triangles), t => t.Corners.All(c => c.X == 32));
+    }
+
+    [Fact]
     public void WaterAtRestIsStillUnderWaterAndTheOneOfAVolumeToo()
     {
         using var scene = new FluidScene();
