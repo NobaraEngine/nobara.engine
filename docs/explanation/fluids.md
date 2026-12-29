@@ -309,9 +309,20 @@ the mean of the cells around the corner that hold the same fluid, up to four. Th
 without it do not count, or the edge of a pool would sink to nothing. Under a cell of the
 same fluid, the corner is at the top of the block, so that a fall joins the pool under it.
 
+**A stream that falls.** A small flow of the mode `Volume` leaves its edge one update
+out of two, and each piece falls by one cell: the layer holds one cell of fluid, one of air,
+and so on down to the ground. The cell of air between two pieces is drawn full, so that
+the flow shows as one stream. The layer does not change: nothing swims in these cells, and
+the volume stays exact.
+The first cell of the stream, beside the edge, is empty every other update as well, and
+the edge then holds more. Both are drawn as they are once the edge has given its share, so
+the top of the stream stays in place.
+
 **No gap between chunks.** Two cells that share a corner read the same four cells, in
 their chunk or in the border of the copy, and compute in whole steps of 1/1024 of a block. They
-find the same height, whichever chunk they are in. A corner is lifted only where a block
+find the same height, whichever chunk they are in. For the streams of the mode `Volume`, the
+copy goes further, two cells around the chunk and three above it: both chunks see the same
+stream where it goes from one to the other. A corner is lifted only where a block
 holds it: over a slab, the surface does not go below the slab.
 
 **What is hidden.** No face is drawn between two cells of the same fluid, nor against an

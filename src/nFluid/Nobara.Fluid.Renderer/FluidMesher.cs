@@ -85,6 +85,13 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
     private const int StepY = LayerMeshContext.Size * LayerMeshContext.Size;
     private const int Chunk = VoxelCoordinates.ChunkSize;
 
+    // The copy that tells the streams: two cells around the chunk, and three above it.
+    private const int Around = 2;
+    private const int Above = 3;
+    private const int WideZ = Chunk + (2 * Around);
+    private const int WideY = WideZ * WideZ;
+    private const int WideVolume = WideY * (Chunk + Around + Above);
+
     /// <summary>The mark of a cell whose fluid goes on in the cell above, beside its height.</summary>
     private const ushort Joined = 0x8000;
 
@@ -94,8 +101,17 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
     /// <summary>The difference of height between two cells, in all directions, under which the fluid looks still.</summary>
     private const float StillSlope = 16;
 
+    private static ReadOnlySpan<BlockFace> Sides { [HotPath] get => [BlockFace.West, BlockFace.East, BlockFace.North, BlockFace.South]; }
+
     private readonly ushort[] _heights = new ushort[LayerMeshContext.Size * LayerMeshContext.Size * LayerMeshContext.Size];
     private readonly ulong[] _flat = new ulong[Chunk * Chunk];
+
+    // The cells and the blocks of the chunk and of what is around it, then the cells as they are drawn: whether a piece
+    // belongs to a stream depends on the cells around it, which the chunk beside must see the same way.
+    private readonly uint[] _cells = new uint[WideVolume];
+    private readonly uint[] _blocks = new uint[WideVolume];
+    private readonly uint[] _wide = new uint[WideVolume];
+    private readonly uint[] _drawn = new uint[LayerMeshContext.Size * LayerMeshContext.Size * LayerMeshContext.Size];
     private FluidVisuals _visuals = null!;
     private FluidProfiles _profiles = null!;
     private bool _hasBiomes;
@@ -106,14 +122,79 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
         _visuals = owner.Visuals;
         _profiles = owner.Profiles;
         _hasBiomes = biomes is not null && _visuals.HasBiomeTints && biomes.TryFreeze(grid, chunk);
+        if (_visuals.HasVolumes)
+        {
+            // What the context does not hold: the layers under and above it, then its four sides.
+            const int Low = -Around;
+            const int High = Chunk + Around;
+            Freeze(grid, chunk, (Low, High), (Low, -1), (Low, High));
+            Freeze(grid, chunk, (Low, High), (Chunk + 1, Chunk + Above), (Low, High));
+            Freeze(grid, chunk, (Low, -1), (-1, Chunk + 1), (Low, High));
+            Freeze(grid, chunk, (Chunk + 1, High), (-1, Chunk + 1), (Low, High));
+            Freeze(grid, chunk, (-1, Chunk + 1), (-1, Chunk + 1), (Low, -1));
+            Freeze(grid, chunk, (-1, Chunk + 1), (-1, Chunk + 1), (Chunk + 1, High));
+        }
+
         return true;
     }
+
+    // Copies the cells and the blocks of a box, from its lowest corner to its highest one, excluded, whichever chunks they are in.
+    [HotPath]
+    private void Freeze(Grid grid, ChunkCoordinate chunk, (int From, int To) x, (int From, int To) y, (int From, int To) z)
+    {
+        const int Mask = Chunk - 1;
+        uint absent = grid.Residency == GridResidency.Kept ? 0 : LayerMeshContext.NotLoaded;
+        for (int y0 = y.From, y1; y0 < y.To; y0 = y1)
+        {
+            y1 = Math.Min(y.To, (y0 | Mask) + 1);
+            for (int z0 = z.From, z1; z0 < z.To; z0 = z1)
+            {
+                z1 = Math.Min(z.To, (z0 | Mask) + 1);
+                for (int x0 = x.From, x1; x0 < x.To; x0 = x1)
+                {
+                    x1 = Math.Min(x.To, (x0 | Mask) + 1);
+                    bool isLoaded = grid.Storage.TryGetChunk(new ChunkCoordinate(chunk.X + (x0 >> 5), chunk.Y + (y0 >> 5), chunk.Z + (z0 >> 5)), out Chunk? source);
+                    int start = WideIndex(x0, y0, z0);
+                    if (isLoaded)
+                    {
+                        source!.CopyChannel(
+                            owner.Channels[0],
+                            new LocalBlockCoordinate(x0 & Mask, y0 & Mask, z0 & Mask),
+                            new LocalBlockCoordinate((x1 - 1) & Mask, (y1 - 1) & Mask, (z1 - 1) & Mask),
+                            _cells.AsSpan(start),
+                            WideZ,
+                            WideY);
+                    }
+
+                    bool isUniform = !isLoaded || source!.Palette.IsUniform;
+                    uint uniform = isLoaded && isUniform ? source!.Palette.GetEntry(0) : absent;
+                    for (int row = 0; row < (y1 - y0) * (z1 - z0); row++)
+                    {
+                        (int dy, int dz) = Math.DivRem(row, z1 - z0);
+                        int at = start + (dy * WideY) + (dz * WideZ);
+                        if (!isLoaded) _cells.AsSpan(at, x1 - x0).Clear();
+                        if (isUniform)
+                        {
+                            _blocks.AsSpan(at, x1 - x0).Fill(uniform);
+                            continue;
+                        }
+
+                        int local = VoxelCoordinates.ToIndex(new LocalBlockCoordinate(x0 & Mask, (y0 + dy) & Mask, (z0 + dz) & Mask));
+                        for (int i = 0; i < x1 - x0; i++) _blocks[at + i] = source!.GetState(local + i);
+                    }
+                }
+            }
+        }
+    }
+
+    [HotPath]
+    private static int WideIndex(int x, int y, int z) => ((y + Around) * WideY) + ((z + Around) * WideZ) + x + Around;
 
     [HotPath]
     public override void Mesh(in LayerMeshContext chunk, LayerMeshWriter writer)
     {
-        ReadOnlySpan<uint> values = chunk.GetChannel(0);
         ReadOnlySpan<uint> states = chunk.States;
+        ReadOnlySpan<uint> values = _visuals.HasVolumes ? DrawVolumes(chunk.GetChannel(0), states) : chunk.GetChannel(0);
         ComputeHeights(values, states);
         for (int y = 0; y < Chunk; y++)
         {
@@ -141,6 +222,92 @@ internal sealed class FluidChunkMesher(FluidMesher owner, FrozenBiomes? biomes) 
 
     [HotPath]
     private static bool Holds(uint value, int fluid) => FluidCell.FromRaw(value).FluidIndex == fluid;
+
+    // Gives the cells of the context as they are drawn.
+    [HotPath]
+    private ReadOnlySpan<uint> DrawVolumes(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states)
+    {
+        for (int row = 0; row < StepZ * StepZ; row++)
+        {
+            (int y, int z) = Math.DivRem(row, StepZ);
+            int wide = WideIndex(-1, y - 1, z - 1);
+            values.Slice(row * StepZ, StepZ).CopyTo(_cells.AsSpan(wide));
+            states.Slice(row * StepZ, StepZ).CopyTo(_blocks.AsSpan(wide));
+        }
+
+        _cells.CopyTo(_wide, 0);
+        JoinStreams(_cells, _blocks);
+        JoinEdges(_cells, _blocks);
+        for (int row = 0; row < StepZ * StepZ; row++)
+        {
+            (int y, int z) = Math.DivRem(row, StepZ);
+            _wide.AsSpan(WideIndex(-1, y - 1, z - 1), StepZ).CopyTo(_drawn.AsSpan(row * StepZ));
+        }
+
+        return _drawn;
+    }
+
+    // A small flow of a volume falls one cell at a time, with an empty cell between two pieces: these cells are drawn full, as one stream.
+    [HotPath]
+    private void JoinStreams(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states)
+    {
+        for (int i = WideY; i < values.Length - WideY; i++)
+        {
+            // Any amount shows as a full cell: the fluid goes on above.
+            uint above = values[i + WideY];
+            if (above != 0 && values[i] == 0 && IsGap(values, states, i, FluidCell.FromRaw(above).FluidIndex)) _wide[i] = above;
+        }
+    }
+
+    // The first cell of a stream, beside the edge that it leaves, is empty every other step too, and the edge holds more until it gives again.
+    // Both are drawn as they are at the other step: the edge has shared what it holds with that cell.
+    [HotPath]
+    private void JoinEdges(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states)
+    {
+        for (int i = WideY; i < values.Length; i++)
+        {
+            if (values[i - WideY] == 0 || (values[i] | states[i]) != 0) continue;
+            FluidCell under = FluidCell.FromRaw(values[i - WideY]);
+            if (under.IsEmpty || under.Amount > FluidCell.Full / 2 || _visuals.Get(under.FluidIndex).FallsFromSources || !_profiles.AreOpen(states[i - WideY], BlockFace.Up, 0)) continue;
+            int most = 0;
+            foreach (BlockFace face in Sides)
+            {
+                if (!TryGetEdge(values, states, i, face, under.FluidIndex, out int edge)) continue;
+                FluidCell cell = FluidCell.FromRaw(values[edge]);
+                if (cell.Amount <= under.Amount) continue;
+
+                // At a steady flow, each step takes the edge from 5/7 of what feeds it to 3/7, and back.
+                int share = Math.Max(1, cell.Amount * 3 / 5);
+                _wide[edge] = cell.WithAmount(share).Raw;
+                most = Math.Max(most, share);
+            }
+
+            if (most != 0) _wide[i] = under.WithAmount(most).Raw;
+        }
+    }
+
+    // The cell behind a face is an edge when it holds the fluid and stands on something else.
+    [HotPath]
+    private bool TryGetEdge(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states, int i, BlockFace face, int fluid, out int edge)
+    {
+        (int z, int x) = Math.DivRem(i % WideY, WideZ);
+        (bool isInside, int step) = face switch
+        {
+            BlockFace.West => (x > 0, -StepX),
+            BlockFace.East => (x < WideZ - 1, StepX),
+            BlockFace.North => (z > 0, -WideZ),
+            _ => (z < WideZ - 1, WideZ),
+        };
+        edge = i + step;
+        return isInside && Holds(values[edge], fluid) && states[edge - WideY] != 0 && !Holds(values[edge - WideY], fluid) && _profiles.AreOpen(states[i], face, states[edge]);
+    }
+
+    // Whether a cell of air separates two pieces of a volume that falls.
+    [HotPath]
+    private bool IsGap(ReadOnlySpan<uint> values, ReadOnlySpan<uint> states, int i, int fluid) =>
+        FluidCell.FromRaw(values[i]).IsEmpty && states[i] == 0
+        && Holds(values[i + WideY], fluid) && Holds(values[i - WideY], fluid) && !_visuals.Get(fluid).FallsFromSources
+        && _profiles.AreOpen(0, BlockFace.Up, states[i + WideY]) && _profiles.AreOpen(states[i - WideY], BlockFace.Up, 0);
 
     // The height of the surface of each cell, and whether its fluid goes on above.
     [HotPath]
