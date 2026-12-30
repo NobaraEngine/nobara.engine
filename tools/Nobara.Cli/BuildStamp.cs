@@ -15,7 +15,7 @@ namespace Nobara.Cli;
 /// <remarks>
 /// The inputs are the files of the game, its scenarios and outputs aside; the
 /// folders of the modules built from projects outside the game, by module
-/// folder in a clone of the engine; the core and the hot reload library of
+/// folder in a clone of the engine or of a module repository; the core and the hot reload library of
 /// that clone; the kind of build; and the tool itself. A file counts by its
 /// path, size, and time of last change.
 /// </remarks>
@@ -57,12 +57,13 @@ internal static class BuildStamp
 
     private static string Compute(GameFiles files, Resolution resolution, bool development)
     {
+        string[] clones = [.. resolution.Repositories.SelectMany(g => g.Repositories).Select(r => r.Root), .. resolution.EngineRoot is { } engineRoot ? new[] { engineRoot } : []];
         var folders = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { Path.GetFullPath(files.Root) };
         foreach (ResolvedModule module in resolution.Modules)
         {
             if (module.Folder is { } folder)
             {
-                folders.Add(ModuleFolder(Path.GetFullPath(folder), resolution.EngineRoot));
+                folders.Add(ModuleFolder(Path.GetFullPath(folder), clones));
             }
         }
 
@@ -96,23 +97,21 @@ internal static class BuildStamp
         return $"development={development}\ntool={GameGenerator.EngineVersion}|{toolTime}\nfiles={hash}\n";
     }
 
-    // In a clone of the engine, a module project sits in the folder of its
-    // module, next to its contracts and generators: the whole folder counts.
-    private static string ModuleFolder(string folder, string? engineRoot)
+    // In a clone of the engine or of a module repository, a module project sits
+    // in the folder of its module, next to its contracts, generators, and build
+    // plugin: the whole folder counts.
+    private static string ModuleFolder(string folder, string[] clones)
     {
-        if (engineRoot is null)
+        foreach (string clone in clones)
         {
-            return folder;
+            string sources = Path.Combine(clone, "src") + Path.DirectorySeparatorChar;
+            if (folder.StartsWith(sources, StringComparison.OrdinalIgnoreCase))
+            {
+                return sources + folder[sources.Length..].Split(Path.DirectorySeparatorChar)[0];
+            }
         }
 
-        string sources = Path.Combine(engineRoot, "src") + Path.DirectorySeparatorChar;
-        if (!folder.StartsWith(sources, StringComparison.OrdinalIgnoreCase))
-        {
-            return folder;
-        }
-
-        string first = folder[sources.Length..].Split(Path.DirectorySeparatorChar)[0];
-        return Path.Combine(engineRoot, "src", first);
+        return folder;
     }
 
     private static IEnumerable<string> Enumerate(string folder)

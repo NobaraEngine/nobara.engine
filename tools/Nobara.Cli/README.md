@@ -33,7 +33,7 @@ the same entry to its own manifest, and the feed of the clone to its
 
 | Command | Steps |
 | --- | --- |
-| `generate` | Resolves the modules of the game, then writes the solution, `obj/nobara/modules.props`, `project.nobara.lock`, and the entry assembly in `obj/nobara/entry/`. In the engine repository, writes `Nobara.slnx` and `obj/nobara/modules.props`. |
+| `generate` | Resolves the modules of the game, then writes the solution, `obj/nobara/modules.props`, `project.nobara.lock`, and the entry assembly in `obj/nobara/entry/`. In the engine repository, writes `Nobara.slnx` and `obj/nobara/modules.props`; in a module repository, `<Name>.slnx` and the module maps. |
 | `build` | Runs `generate`, then, for each target: checks the target, publishes its modules and the entry assembly, arranges the installed game in `out/<target>/`, records the hashes in the distribution manifest, and packs `out/<target>.zip`. |
 | `package` | Packs a built target again. |
 | `docs` | Rewrites the generated sections of `src/*/README.md`. |
@@ -61,6 +61,25 @@ sources of that clone: the module map sets `NobaraCoreProject`, and the entry
 assembly references the projects of the core and of the hot reload library.
 Otherwise both are the packages `Nobara.Core` and `Nobara.HotReload`, in the
 version of the tool.
+
+### Module repositories
+
+A [module repository](../../docs/reference/formats/repository-nobara.md) names
+clones in its `repository.nobara`: `RepositoryGraph` reads the modules of the
+engine, of the repository, and of every module repository reached through the
+named ones, and checks that they agree on the engine and that each module has
+one source and every dependency.
+
+A project reads the module map of the clone that holds it, not the one of the
+solution that builds it. Two consequences:
+
+- `generate` writes the map of every clone of the graph, since a fresh clone
+  has none. The content is the one that the clone would generate itself, so
+  the maps do not depend on which repository ran the command last;
+- a game that uses a module repository, through an override into it, loads its
+  graph too, and is refused when the graph takes the engine or a module from
+  another folder than the game does. When only module repositories bring the
+  engine, the game builds against theirs.
 
 ### The entry assembly
 
@@ -111,7 +130,7 @@ of the path, size, and time of every input file, the kind of build, and the
 version and time of the tool. The input files are those of the game, but
 `bin/`, `obj/`, `out/`, and `scenarios/`; those of each module built from a
 project outside the game, the whole folder of its module in a clone of the
-engine; and the core and the hot reload library of that clone. `nobara test`
+engine or of a module repository; and the core and the hot reload library of that clone. `nobara test`
 builds a target again when its stamp differs.
 
 ### Scenario runs
@@ -148,6 +167,10 @@ compiler](../Nobara.ResourceCompiler/README.md#diagnostics); the tool adds:
 | `NCLI003` | A module folder has no project file named after the module. |
 | `NCLI004` | The module packages cannot be restored. |
 | `NCLI005` | A scenario file cannot be read or is not valid. |
+| `NCLI006` | A folder that `repository.nobara` names does not exist, or is not a clone of the engine or a module repository. |
+| `NCLI007` | A module of a module repository depends on a module that none of its clones provides. |
+| `NCLI008` | A game or a module repository would build the engine or a module from two clones. |
+| `NCLI009` | A module that a game takes from a module repository requires a module that the game does not override. |
 
 The exit code is 0 on success, 1 when problems were found or a scenario
 failed, and 2 when the command line cannot be understood.
@@ -166,11 +189,17 @@ it what to do through its environment: log, write measures, wait, crash.
 The tests of a whole build pack the core, the resource compiler, and the hot
 reload library into a scratch feed, build the sample game of
 `tools/Nobara.Cli.Tests/SampleGame/` for its two targets, and run the server
-executable and a scenario of the game. They need the SDK in `artifacts/packages` and, once, the .NET
+executable and a scenario of the game. Another builds and tests a module
+repository against a copy of the core and of nEvent, then a game that uses it. They need the SDK in `artifacts/packages` and, once, the .NET
 runtime packs from nuget.org.
 
 ## Known limitations
 
+- A module that a game takes from a module repository does not bring its
+  dependencies: the game overrides each of them. The error `NCLI009` gives the
+  missing entries.
+- A `<Local>` entry that points into a module repository is not checked
+  against the clones of that repository: use an override.
 - Only the platform `win-x64` is built, and only the main executable: no
   variants, no Native AOT.
 - The icon of the game becomes the icon of the executables; it must be a PNG

@@ -21,4 +21,16 @@ internal static class CliCodes
 
     /// <summary>A scenario file cannot be read or is not valid.</summary>
     public const string Scenario = "NCLI005";
+
+    /// <summary>A folder that <c>repository.nobara</c> names is missing, or is not the clone it should be.</summary>
+    public const string Clone = "NCLI006";
+
+    /// <summary>A module of a module repository depends on a module that none of its clones provides.</summary>
+    public const string UnknownModule = "NCLI007";
+
+    /// <summary>The same sources would be built from two clones.</summary>
+    public const string OtherClone = "NCLI008";
+
+    /// <summary>A module of a module repository needs an override that the game does not have.</summary>
+    public const string MissingOverride = "NCLI009";
 }

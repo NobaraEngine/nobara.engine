@@ -4,12 +4,13 @@
 
 """Checks that relative links and anchors in Markdown files resolve."""
 
+import argparse
 import re
 import sys
 from pathlib import Path
 from urllib.parse import unquote
 
-from common import REPO_ROOT, list_files, relative
+from common import REPO_ROOT, add_root_option, list_files, relative
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _INLINE_CODE = re.compile(r"`[^`]*`")
@@ -93,7 +94,11 @@ def check(root: Path = REPO_ROOT) -> list[str]:
 
 
 def main() -> int:
-    errors = check()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    add_root_option(parser)
+    args = parser.parse_args()
+
+    errors = check(args.root)
     for error in errors:
         print(error)
     if errors:

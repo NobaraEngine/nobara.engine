@@ -1531,6 +1531,13 @@ name, description, logo, banner, authors, license, and links. The logo is a
 square image, the banner a wide one. It can be read when the module does not
 run. See [the `<About>` element](../reference/formats/module-nobara.md#about).
 
+### Module repository
+
+A repository that holds modules outside the engine and outside any game, with
+a `repository.nobara` file at its root. It builds against a clone of the
+engine, and a game uses its modules through overrides. See [its
+reference](../reference/formats/repository-nobara.md).
+
 ### Module source
 
 Where the core finds the modules of a distribution: one assembly per module in

@@ -12,7 +12,10 @@ becomes its body, so both are checked:
   `Nobara.` prefix), at most 72 characters;
 - description: no forbidden term.
 
-Usage: check_pr.py --title TITLE [--body-file FILE]
+With `--root`, the scopes and the terms are those of another repository; the
+ones of the repository that holds this script apply when it has none.
+
+Usage: check_pr.py --title TITLE [--body-file FILE] [--root DIR]
 """
 
 import argparse
@@ -20,8 +23,8 @@ import re
 import sys
 from pathlib import Path
 
-from check_terms import check_text, load_terms
-from common import REPO_ROOT
+from check_terms import check_text, load_terms, terms_file_of
+from common import REPO_ROOT, add_root_option
 
 TYPES = ("feat", "fix", "perf", "refactor", "docs", "test", "build", "ci", "chore")
 MAX_TITLE_LENGTH = 72
@@ -71,10 +74,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--title", required=True)
     parser.add_argument("--body-file", help="file with the pull request description")
+    add_root_option(parser)
     args = parser.parse_args()
 
-    errors = [f"title: {e}" for e in check_title(args.title, known_scopes())]
-    terms = load_terms()
+    scopes = known_scopes(args.root) or known_scopes()
+    errors = [f"title: {e}" for e in check_title(args.title, scopes)]
+    terms = load_terms(terms_file_of(args.root))
     errors += [f"title: {e}" for e in check_text(args.title, terms)]
     if args.body_file:
         body = Path(args.body_file).read_text(encoding="utf-8")

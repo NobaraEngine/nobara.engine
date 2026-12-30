@@ -53,11 +53,47 @@ entries and, transitively, the modules they require; optional dependencies
 are not pulled in. Packages are restored with NuGet, and the version of the
 lock file is kept while it satisfies every range.
 
+The projects of the engine are in the folder `/engine/` of the solution, and
+those of a [module repository](#in-a-module-repository) in a folder with the
+name of the repository. A game and the module repositories it uses must build
+against the same clone of the engine, and take each module from the same
+folder: `generate` refuses two clones (`NCLI008`), since the same module would
+be built twice. It also writes the module maps of those module repositories
+and of their engine, as below.
+
 In a folder without `project.nobara` that has a `src/` or a `tools/` folder,
 such as the engine repository, `generate` writes the solution `Nobara.slnx`
 from the projects `src/<folder>/<name>/<name>.csproj` and
 `tools/<name>/<name>.csproj`, and the module map from those that have a
 `module.nobara`.
+
+### In a module repository
+
+In a folder with a [`repository.nobara`](formats/repository-nobara.md) file,
+`generate` finds the projects the same way and writes:
+
+| File | Kept in version control | Content |
+| --- | --- | --- |
+| `<Name>.slnx` | Yes | The solution: the projects of the repository only, named after the repository. |
+| `obj/nobara/modules.props` | No | The module map: the modules of the repository, of the clone of the engine, and of the module repositories it names, and the project of the core. |
+| `obj/nobara/modules.props` of each clone | No | The module map of the clone, which its own projects read. It is what `generate` writes when it runs there; nothing else changes in a clone. |
+
+From a module repository cloned next to the engine:
+
+```sh
+dotnet run --project ../nobara/tools/Nobara.Cli -- generate
+dotnet build "Example Kit.slnx"
+```
+
+| Refusal | Code |
+| --- | --- |
+| The clone of the engine or of a module repository is missing, or the folder is something else. | `NCLI006` |
+| A module depends on a module that no clone provides. | `NCLI007` |
+| A module repository builds against another clone of the engine. | `NCLI008` |
+| Two clones provide the same module. | `NRC200` |
+
+[`nobara docs`](#nobara-docs) works in a module repository too; `build`,
+`package`, and `test` need a game.
 
 ## `nobara build [target]`
 
