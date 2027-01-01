@@ -224,3 +224,66 @@ public sealed class HotReloadEndToEndTests : IDisposable
         Assert.DoesNotContain("stopping after 3000 ticks", server.Output, StringComparison.Ordinal);
     }
 }
+
+/// <summary><c>nobara run</c> on the sample game: what it builds, what it keeps, hot reload, and a clean stop.</summary>
+public sealed class RunEndToEndTests : IDisposable
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+    private readonly SampleGameCopy _game = new();
+
+    public void Dispose() => _game.Dispose();
+
+    private void WriteTuning(int speed) => File.WriteAllText(_game.Path_("src/Example.Ticker/Resources/tuning.nof"), $"""
+        <Nobara version="1.0.0" namespace="Example/Ticker">
+          <Tuning><Name>Main</Name><Content><Speed>{speed}</Speed><StopAfterTicks>1000000</StopAfterTicks></Content></Tuning>
+        </Nobara>
+        """);
+
+    private RunningGame Run(params string[] args) => ToolProcess.Start(_game.Root, [], ["run", .. args]);
+
+    [Fact]
+    public void Builds_when_needed_reloads_keeps_the_data_and_stops_a_client_and_a_server()
+    {
+        WriteTuning(3);
+        using (RunningGame server = Run("server"))
+        {
+            server.WaitFor("speed 3", Timeout);
+
+            // The module stops the game as soon as its speed is 7.
+            WriteTuning(7);
+            Assert.True(server.Exit(Timeout) == 0, server.Output);
+            Assert.Contains("Building target 'server' (win-x64, server, development).", server.Output, StringComparison.Ordinal);
+            Assert.Contains("speed 7", server.Output, StringComparison.Ordinal);
+        }
+
+        Assert.NotEmpty(Directory.EnumerateFiles(_game.Path_("out/run/server/logs"), "*.log"));
+        string world = _game.Path_("out/run/server/worlds/world.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(world)!);
+        File.WriteAllText(world, "a world");
+
+        // A source changed: the server is built again, and its world is still there.
+        WriteTuning(3);
+        string first = RunBothThenInterrupt();
+        Assert.Contains("Building target 'server'", first, StringComparison.Ordinal);
+        Assert.Contains("Building target 'client'", first, StringComparison.Ordinal);
+        Assert.Equal("a world", File.ReadAllText(world));
+
+        // Nothing changed: nothing is built.
+        Assert.DoesNotContain("Building target", RunBothThenInterrupt(), StringComparison.Ordinal);
+    }
+
+    private string RunBothThenInterrupt()
+    {
+        using RunningGame both = Run("server", "client");
+        foreach (string target in new[] { "server", "client" })
+        {
+            both.WaitForMatch($@"^\[{target}\] .*context is running", Timeout);
+        }
+
+        ToolProcess.Interrupt(both);
+        Assert.True(both.Exit(Timeout) == 0, both.Output);
+        Assert.Contains("Target 'server' ended.", both.Output, StringComparison.Ordinal);
+        Assert.Contains("Target 'client' ended.", both.Output, StringComparison.Ordinal);
+        return both.Output;
+    }
+}
