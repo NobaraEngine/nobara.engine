@@ -21,6 +21,7 @@ nobara <command> [options]
 | `--no-build` | `run`, `test` | Uses the targets as they are, without building them. |
 | `--rebuild` | `run`, `test` | Builds every target it uses, one time, even when it is up to date. |
 | `--data <folder>` | `run` | Puts the data of the game in this folder instead of `out/run/<target>/`. A relative path starts from the folder of the game. |
+| `--nologo` | `run` | Does not show the logo of Nobara when the command starts. |
 | `-- <arguments>` | `run` | Gives every argument that follows to the game. |
 | `--report <file>` | `test` | Writes the report to this file instead of `out/test/report.json`. |
 | `-h`, `--help` | | Shows the usage. |

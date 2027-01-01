@@ -54,6 +54,7 @@ internal static class CommandLine
                                 when it is up to date.
           --data <dir>          run: the data folder of the game, instead of
                                 out/run/<target>/.
+          --nologo              run: do not show the logo.
           --report <file>       test: write the report there instead of
                                 out/test/report.json.
           -h, --help            Show this help.
@@ -76,6 +77,7 @@ internal static class CommandLine
         bool rebuild = false;
         string? report = null;
         string? data = null;
+        bool noLogo = false;
         var without = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var scenarios = new List<string>();
         var runTargets = new List<string>();
@@ -117,6 +119,9 @@ internal static class CommandLine
                         without.UnionWith(args[i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                     }
 
+                    break;
+                case "--nologo":
+                    noLogo = true;
                     break;
                 case "--data":
                     if (++i == args.Length)
@@ -183,9 +188,9 @@ internal static class CommandLine
             return UsageError(reporter, "--no-build and --rebuild apply to 'run' and 'test' only.");
         }
 
-        if (command != "run" && data is not null)
+        if (command != "run" && (data is not null || noLogo))
         {
-            return UsageError(reporter, "--data applies to 'run' only.");
+            return UsageError(reporter, $"{(noLogo ? "--nologo" : "--data")} applies to 'run' only.");
         }
 
         if (noBuild && rebuild)
@@ -195,7 +200,7 @@ internal static class CommandLine
 
         if (command == "run")
         {
-            var options = new RunOptions { Targets = runTargets, NoBuild = noBuild, Rebuild = rebuild, Data = data, Arguments = gameArguments, WorkingDirectory = currentDirectory };
+            var options = new RunOptions { Targets = runTargets, NoBuild = noBuild, Rebuild = rebuild, Data = data, NoLogo = noLogo, Arguments = gameArguments, WorkingDirectory = currentDirectory };
             return RunCommand.Run(directory, options, reporter);
         }
 

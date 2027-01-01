@@ -23,6 +23,9 @@ internal sealed class RunOptions
     /// <summary>Gets the data folder, relative to the folder of the game; <c>out/run/&lt;target&gt;/</c> when <see langword="null"/>.</summary>
     public string? Data { get; init; }
 
+    /// <summary>Gets whether the logo is left out.</summary>
+    public bool NoLogo { get; init; }
+
     /// <summary>Gets the arguments of the game.</summary>
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
@@ -39,6 +42,15 @@ internal static class RunCommand
 {
     /// <summary>The folder of <c>out/</c> that holds the data of each target.</summary>
     private const string DataFolder = "run";
+
+    private const string Logo = """
+
+                 _
+         ___ ___| |_ ___ ___ ___
+        |   | . | . | .'|  _| .'|
+        |_|_|___|___|__,|_| |__,|
+
+        """;
 
     /// <summary>Runs the command.</summary>
     /// <returns>The exit code of the tool.</returns>
@@ -61,6 +73,11 @@ internal static class RunCommand
         if (Select(files, options.Targets, reporter) is not { } targets)
         {
             return CommandLine.Usage;
+        }
+
+        if (!options.NoLogo)
+        {
+            reporter.Info(Logo);
         }
 
         // Such a target is installed in out/run/, which its builds empty: the worlds of every target would be lost.

@@ -45,6 +45,7 @@ public sealed class RunCommandTests : IDisposable
     [InlineData("arguments after -- can be given with one target only", "run", "client", "server", "--", "--profile")]
     [InlineData("--data needs a folder", "run", "client", "--data")]
     [InlineData("--data applies to 'run' only", "test", "--data", "here")]
+    [InlineData("--nologo applies to 'run' only", "build", "--nologo")]
     [InlineData("--no-build and --rebuild apply to 'run' and 'test' only", "build", "--rebuild")]
     [InlineData("--no-build and --rebuild cannot be used together", "run", "client", "--no-build", "--rebuild")]
     [InlineData("--without and --report apply to 'test' only", "run", "client", "--without", "gpu")]
@@ -136,6 +137,15 @@ public sealed class RunCommandTests : IDisposable
         Assert.Equal(1, result.ExitCode);
         Assert.Contains("target 'server' is out of date and still running", result.Errors, StringComparison.Ordinal);
         Assert.True(_game.Exists("out/server/FakeGame.dll"));
+    }
+
+    [Fact]
+    public void Shows_the_logo_unless_told_not_to()
+    {
+        const string LastLine = "|_|_|___|___|__,|_| |__,|";
+
+        Assert.Contains(LastLine, _game.Run("run", "server", "--no-build").Output, StringComparison.Ordinal);
+        Assert.DoesNotContain(LastLine, _game.Run("run", "server", "--no-build", "--nologo").Output, StringComparison.Ordinal);
     }
 
     [Fact]
