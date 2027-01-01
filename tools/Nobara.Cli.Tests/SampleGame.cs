@@ -4,6 +4,7 @@
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace Nobara.Cli.Tests;
 
@@ -57,10 +58,17 @@ internal sealed class RunningGame : IDisposable
     private readonly ConcurrentQueue<string> _lines = new();
 
     public RunningGame(string executable, string[] args)
+        : this(executable, args, Path.GetDirectoryName(executable)!, [])
+    {
+    }
+
+    /// <summary>Starts an executable in a folder, with variables and a console of its own, without a window.</summary>
+    public RunningGame(string executable, string[] args, string workingDirectory, IEnumerable<(string Name, string Value)> environment)
     {
         var start = new ProcessStartInfo(executable)
         {
-            WorkingDirectory = Path.GetDirectoryName(executable)!,
+            WorkingDirectory = workingDirectory,
+            CreateNoWindow = true,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -71,6 +79,11 @@ internal sealed class RunningGame : IDisposable
             start.ArgumentList.Add(argument);
         }
 
+        foreach ((string name, string value) in environment)
+        {
+            start.Environment[name] = value;
+        }
+
         _process = new Process { StartInfo = start };
         _process.OutputDataReceived += (_, e) => Add(e.Data);
         _process.ErrorDataReceived += (_, e) => Add(e.Data);
@@ -79,18 +92,15 @@ internal sealed class RunningGame : IDisposable
         _process.BeginErrorReadLine();
     }
 
+    public int Id => _process.Id;
+
     public string Output => string.Join(Environment.NewLine, _lines);
 
     /// <summary>Waits until a line contains a text.</summary>
-    public void WaitFor(string text, TimeSpan timeout)
-    {
-        var watch = Stopwatch.StartNew();
-        while (!_lines.Any(l => l.Contains(text, StringComparison.Ordinal)))
-        {
-            Assert.True(watch.Elapsed < timeout && !_process.HasExited, $"No output line contains '{text}':{Environment.NewLine}{Output}");
-            Thread.Sleep(50);
-        }
-    }
+    public void WaitFor(string text, TimeSpan timeout) => WaitFor(l => l.Contains(text, StringComparison.Ordinal), $"contains '{text}'", timeout);
+
+    /// <summary>Waits until a line matches a regular expression.</summary>
+    public void WaitForMatch(string pattern, TimeSpan timeout) => WaitFor(l => Regex.IsMatch(l, pattern), $"matches '{pattern}'", timeout);
 
     /// <summary>Closes the standard input of the process.</summary>
     public void CloseInput() => _process.StandardInput.Close();
@@ -103,6 +113,9 @@ internal sealed class RunningGame : IDisposable
         return _process.ExitCode;
     }
 
+    /// <summary>Kills the process alone, not its children.</summary>
+    public void Kill() => _process.Kill();
+
     public void Dispose()
     {
         if (!_process.HasExited)
@@ -111,6 +124,16 @@ internal sealed class RunningGame : IDisposable
         }
 
         _process.Dispose();
+    }
+
+    private void WaitFor(Func<string, bool> condition, string description, TimeSpan timeout)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!_lines.Any(condition))
+        {
+            Assert.True(watch.Elapsed < timeout && !_process.HasExited, $"No output line {description}:{Environment.NewLine}{Output}");
+            Thread.Sleep(50);
+        }
     }
 
     private void Add(string? line)

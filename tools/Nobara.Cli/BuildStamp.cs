@@ -9,8 +9,8 @@ using System.Text;
 namespace Nobara.Cli;
 
 /// <summary>
-/// Records what a target was built from, so that <c>nobara test</c> builds it
-/// again only when one of its inputs changed.
+/// Records what a target was built from, so that <c>nobara run</c> and
+/// <c>nobara test</c> build it again only when one of its inputs changed.
 /// </summary>
 /// <remarks>
 /// The inputs are the files of the game, its scenarios and outputs aside; the

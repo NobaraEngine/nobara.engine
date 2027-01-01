@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+using Nobara.Cli.Running;
 using Nobara.Cli.Testing;
 using Nobara.ResourceCompiler;
 using Nobara.ResourceCompiler.Manifests;
@@ -32,6 +33,10 @@ internal static class CommandLine
                                 out/<target>/, and pack it into out/<target>.zip.
           package [target]      Pack a built target, or every target, into out/<target>.zip.
           docs                  Update the generated sections of the module sheets.
+          run <target...> [-- <arguments>]
+                                Build the targets for development when out of date,
+                                start them with hot reload, and wait for them to end;
+                                the arguments after -- go to the game.
           test [scenario...]    Run the scenarios of scenarios/, or those named (* matches
                                 any text): build their targets when out of date, start
                                 their processes, check their output and their measures.
@@ -44,9 +49,11 @@ internal static class CommandLine
                                 archive) whose executable accepts --hot-reload.
           --without <name>      test: skip what needs this capability, such as gpu;
                                 repeat it, or separate names with commas.
-          --no-build            test: run the targets as they are, never build them.
-          --rebuild             test: build every target that a run uses once, even
+          --no-build            run, test: use the targets as they are, never build them.
+          --rebuild             run, test: build every target that is used once, even
                                 when it is up to date.
+          --data <dir>          run: the data folder of the game, instead of
+                                out/run/<target>/.
           --report <file>       test: write the report there instead of
                                 out/test/report.json.
           -h, --help            Show this help.
@@ -68,8 +75,11 @@ internal static class CommandLine
         bool noBuild = false;
         bool rebuild = false;
         string? report = null;
+        string? data = null;
         var without = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var scenarios = new List<string>();
+        var runTargets = new List<string>();
+        string[] gameArguments = [];
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -108,6 +118,18 @@ internal static class CommandLine
                     }
 
                     break;
+                case "--data":
+                    if (++i == args.Length)
+                    {
+                        return UsageError(reporter, "--data needs a folder.");
+                    }
+
+                    data = args[i];
+                    break;
+                case "--" when command == "run":
+                    gameArguments = args[(i + 1)..];
+                    i = args.Length;
+                    break;
                 case "-C" or "--directory":
                     if (++i == args.Length)
                     {
@@ -126,6 +148,9 @@ internal static class CommandLine
                     break;
                 case var word when command == "test":
                     scenarios.Add(word);
+                    break;
+                case var word when command == "run":
+                    runTargets.Add(word);
                     break;
                 default:
                     return UsageError(reporter, $"unexpected argument '{args[i]}'.");
@@ -148,14 +173,30 @@ internal static class CommandLine
             return UsageError(reporter, $"{(check ? "--check" : "--development")} does not apply to '{command}'.");
         }
 
-        if (command != "test" && (noBuild || rebuild || report is not null || without.Count > 0))
+        if (command != "test" && (report is not null || without.Count > 0))
         {
-            return UsageError(reporter, $"--without, --no-build, --rebuild, and --report apply to 'test' only.");
+            return UsageError(reporter, "--without and --report apply to 'test' only.");
+        }
+
+        if (command is not ("run" or "test") && (noBuild || rebuild))
+        {
+            return UsageError(reporter, "--no-build and --rebuild apply to 'run' and 'test' only.");
+        }
+
+        if (command != "run" && data is not null)
+        {
+            return UsageError(reporter, "--data applies to 'run' only.");
         }
 
         if (noBuild && rebuild)
         {
             return UsageError(reporter, "--no-build and --rebuild cannot be used together.");
+        }
+
+        if (command == "run")
+        {
+            var options = new RunOptions { Targets = runTargets, NoBuild = noBuild, Rebuild = rebuild, Data = data, Arguments = gameArguments, WorkingDirectory = currentDirectory };
+            return RunCommand.Run(directory, options, reporter);
         }
 
         bool ok = command switch
