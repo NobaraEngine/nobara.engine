@@ -2,8 +2,8 @@
 
 `Nobara.Cli` is the command-line tool `nobara`. It turns the folder of a game
 into a generated solution, then into an installed game and a zip archive for
-each build target, refuses any composition of modules that cannot run, and
-runs the automated scenarios of the game. In
+each build target, refuses any composition of modules that cannot run,
+launches the game during its development, and runs its automated scenarios. In
 the engine repository, it generates the solution and keeps the generated
 sections of the module sheets up to date. Every command is described in [the
 command-line reference](../../docs/reference/cli.md).
@@ -37,6 +37,7 @@ the same entry to its own manifest, and the feed of the clone to its
 | `build` | Runs `generate`, then, for each target: checks the target, publishes its modules and the entry assembly, arranges the installed game in `out/<target>/`, records the hashes in the distribution manifest, and packs `out/<target>.zip`. |
 | `package` | Packs a built target again. |
 | `docs` | Rewrites the generated sections of `src/*/README.md`. |
+| `run` | Builds the named targets for development when out of date, starts them with `--hot-reload` and a data folder in `out/run/`, and waits for them to end. |
 | `test` | Reads the scenarios, then, for each: builds the targets it uses when out of date, starts its processes, stops them, and checks their output and their measures; writes `out/test/report.json`. |
 
 ### Resolution of the modules
@@ -130,8 +131,24 @@ of the path, size, and time of every input file, the kind of build, and the
 version and time of the tool. The input files are those of the game, but
 `bin/`, `obj/`, `out/`, and `scenarios/`; those of each module built from a
 project outside the game, the whole folder of its module in a clone of the
-engine or of a module repository; and the core and the hot reload library of that clone. `nobara test`
-builds a target again when its stamp differs.
+engine or of a module repository; and the core and the hot reload library of that clone. `nobara run`
+and `nobara test` build a target again when its stamp differs.
+
+### Development runs
+
+`nobara run` starts the executables attached to its own console, so Windows
+sends Ctrl+C to the tool and to every game at once. Each game stops cleanly by
+itself, and the tool only ignores the first Ctrl+C. The second one ends the
+processes.
+
+The processes are in a Windows job that ends with its last handle, which only
+the tool holds: whatever ends the tool ends the games and their children. A
+single process inherits the console. With several, the tool reads their
+outputs, each stream on a thread of its own, and writes them line by line.
+
+Before a build, the tool opens the executable of the target for writing, which
+Windows refuses while it runs: the build would otherwise delete a part of the
+installed game before it fails.
 
 ### Scenario runs
 
@@ -183,9 +200,11 @@ dotnet test tools/Nobara.Cli.Tests
 ```
 
 The tests of generation, refusals, module sheets, and scenarios run in
-scratch folders. The tests of `test` install a stand-in executable,
+scratch folders. The tests of `run` and `test` install a stand-in executable,
 `tools/Nobara.Cli.Tests/FakeGame/`, as the executables of a game, and give
 it what to do through its environment: log, write measures, wait, crash.
+Those of `run` start the tool in a console of its own, without a window, and
+send Ctrl+C to it.
 The tests of a whole build pack the core, the resource compiler, and the hot
 reload library into a scratch feed, build the sample game of
 `tools/Nobara.Cli.Tests/SampleGame/` for its two targets, and run the server
@@ -215,6 +234,6 @@ runtime packs from nuget.org.
 - `test` runs one scenario at a time, on this machine. It stops a process
   cleanly only by closing its standard input, which the generated `main()`
   watches under `--test`; another executable is killed past the timeout.
-- `test` finds a target out of date by its files only: a change of the SDK,
+- `run` and `test` find a target out of date by its files only: a change of the SDK,
   or of a package of the same version, needs `--rebuild`.
 - `test` runs scenarios only; it does not run unit tests.

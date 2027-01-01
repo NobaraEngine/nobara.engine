@@ -11,7 +11,14 @@ ships it.
 
 ## Using it
 
-Build a target for development, then launch it with `--hot-reload`:
+Launch a target with [`nobara run`](../../docs/reference/cli.md#nobara-run-target),
+which builds it for development when needed and turns hot reload on:
+
+```sh
+nobara run server
+```
+
+Or build it for development, then launch its executable with `--hot-reload`:
 
 ```sh
 nobara build server --development
