@@ -2,7 +2,16 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-"""Checks that relative links and anchors in Markdown files resolve."""
+"""Checks that relative links and anchors in Markdown files resolve.
+
+With `--clone`, links to the `main` branch of another repository are checked
+too, against a local clone of it, in Markdown files and in the text of every
+other file:
+
+    check_links.py --clone NobaraEngine/docs=../docs
+
+Links to a repository without a clone are ignored, like any external link.
+"""
 
 import argparse
 import re
@@ -14,10 +23,13 @@ from common import REPO_ROOT, add_root_option, list_files, relative
 
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _INLINE_CODE = re.compile(r"`[^`]*`")
-_LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
+# The text of a link may start on a previous line, so only its end is matched.
+_LINK = re.compile(r"\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _REFERENCE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*<?(\S+?)>?(?:\s+.*)?$")
 _HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 _EXTERNAL = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*:|//)")
+_REPOSITORY = re.compile(r"^https://github\.com/([\w.-]+/[\w.-]+)/(?:blob|tree)/main(?:/([^#?]*))?(?:#(.*))?$")
+_REPOSITORY_IN_TEXT = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/(?:blob|tree)/main[^\s\"'`<>()\[\]]*")
 
 
 def slugify(heading: str) -> str:
@@ -65,46 +77,116 @@ def targets_of(text: str):
             yield number, reference.group(1)
 
 
-def check(root: Path = REPO_ROOT) -> list[str]:
-    """Returns one message per broken internal link."""
+class _Anchors:
+    """The anchors of the Markdown files read so far: many links share a target."""
+
+    def __init__(self):
+        self._known: dict[Path, set[str]] = {}
+
+    def has(self, path: Path, anchor: str) -> bool:
+        """Returns whether a file has an anchor; only those of Markdown files are known."""
+        if not anchor or path.suffix.lower() != ".md" or not path.is_file():
+            return True
+        if path not in self._known:
+            self._known[path] = anchors_of(path.read_text(encoding="utf-8-sig", errors="replace"))
+        return unquote(anchor).lower() in self._known[path]
+
+
+def _check_repository_link(target: str, clones: dict[str, Path], anchors: _Anchors) -> str | None:
+    """Returns the problem of a link to a cloned repository, if it has one."""
+    match = _REPOSITORY.match(target)
+    clone = clones.get(match.group(1).lower()) if match else None
+    if clone is None:
+        return None
+    destination = clone / unquote(match.group(2) or "")
+    if not destination.exists():
+        return f"broken link '{target}'"
+    if not anchors.has(destination, match.group(3) or ""):
+        return f"unknown anchor '#{match.group(3)}' in '{target}'"
+    return None
+
+
+def _check_relative_link(target: str, path: Path, root: Path, anchors: _Anchors) -> str | None:
+    """Returns the problem of a link inside the repository, if it has one."""
+    file_part, _, anchor = target.partition("#")
+    destination = path
+    if file_part:
+        base = root if file_part.startswith("/") else path.parent
+        destination = (base / unquote(file_part).lstrip("/")).resolve()
+    if not destination.exists():
+        return f"broken link '{target}'"
+    if not anchors.has(destination, anchor):
+        return f"unknown anchor '#{anchor}' in '{target}'"
+    return None
+
+
+def _repository_links_in(path: Path):
+    """Yields (line number, link) for each link to a repository in a file that is not Markdown."""
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError:
+        return
+    for number, line in enumerate(text.splitlines(), start=1):
+        for match in _REPOSITORY_IN_TEXT.finditer(line):
+            yield number, match.group(0).rstrip(".,;:")
+
+
+def check(root: Path = REPO_ROOT, clones: dict[str, Path] | None = None) -> list[str]:
+    """Returns one message per broken link.
+
+    `clones` gives the folder of each other repository to check links to, by
+    its `owner/name`.
+    """
+    clones = {name.lower(): folder for name, folder in (clones or {}).items()}
+    anchors = _Anchors()
     errors = []
     for path in list_files(root):
-        if path.suffix.lower() != ".md":
+        if path.suffix.lower() == ".md":
+            links = targets_of(path.read_text(encoding="utf-8-sig", errors="replace"))
+        elif clones:
+            links = _repository_links_in(path)
+        else:
             continue
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
-        for number, target in targets_of(text):
+        for number, target in links:
             if _EXTERNAL.match(target):
-                continue
-            where = f"{relative(path, root)}:{number}"
-            file_part, _, anchor = target.partition("#")
-            file_part = unquote(file_part)
-            if file_part:
-                base = root if file_part.startswith("/") else path.parent
-                destination = (base / file_part.lstrip("/")).resolve()
-                if not destination.exists():
-                    errors.append(f"{where}: broken link '{target}'")
-                    continue
+                problem = _check_repository_link(target, clones, anchors)
             else:
-                destination = path
-            if anchor and destination.suffix.lower() == ".md" and destination.is_file():
-                doc = destination.read_text(encoding="utf-8-sig", errors="replace")
-                if unquote(anchor).lower() not in anchors_of(doc):
-                    errors.append(f"{where}: unknown anchor '#{anchor}' in '{target}'")
+                problem = _check_relative_link(target, path, root, anchors)
+            if problem:
+                errors.append(f"{relative(path, root)}:{number}: {problem}")
     return errors
+
+
+def _clone(value: str) -> tuple[str, Path]:
+    name, _, folder = value.partition("=")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", name) or not folder:
+        raise argparse.ArgumentTypeError(f"'{value}' must look like 'owner/name=folder'")
+    path = Path(folder).resolve()
+    if not path.is_dir():
+        raise argparse.ArgumentTypeError(f"the folder '{path}' does not exist")
+    return name, path
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     add_root_option(parser)
+    parser.add_argument(
+        "--clone",
+        type=_clone,
+        action="append",
+        default=[],
+        metavar="OWNER/NAME=FOLDER",
+        help="also check the links to this repository, against its clone; can be repeated",
+    )
     args = parser.parse_args()
 
-    errors = check(args.root)
+    errors = check(args.root, dict(args.clone))
     for error in errors:
         print(error)
     if errors:
         print(f"{len(errors)} broken link(s).")
         return 1
-    print("Internal links: OK")
+    print("Links: OK")
     return 0
 
 

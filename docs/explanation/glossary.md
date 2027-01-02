@@ -1063,7 +1063,7 @@ the server the interpolation shows. For that character alone, a replicated
 grid that moves stands where its shown velocities take it by then. Not the
 [client clock lead](#client-clock-lead), which is how far the simulation of a
 client runs ahead of its server. See [the nPhysics module
-sheet](../../src/nPhysics/README.md#prediction).
+sheet](../../src/nPhysics/README.md#prediction-of-the-player).
 
 ### Grid merge
 
