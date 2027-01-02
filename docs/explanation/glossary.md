@@ -1701,7 +1701,7 @@ module sheet](../../src/nRenderer/README.md).
 
 The system that describes, runs, and checks the [scenarios](#scenario) of a
 game: the `scenario.nobara` format, the command `nobara test` that runs
-them, and the report it writes. See [Write an automated
+them after the unit tests of the modules, and the report it writes. See [Write an automated
 scenario](../guides/write-an-automated-scenario.md).
 
 ### Nobara.Sdk
@@ -2505,7 +2505,7 @@ lighting](voxel-lighting.md#grids).
 A name that a [scenario](#scenario), one of its processes, or one of its
 budgets needs from the machine that runs it, such as `gpu`.
 `nobara test --without` skips what needs a capability that the machine
-lacks. See [the `scenario.nobara`
+lacks, and the unit tests of the category of that name. See [the `scenario.nobara`
 reference](../reference/formats/scenario-nobara.md#root-element).
 
 ### Text focus

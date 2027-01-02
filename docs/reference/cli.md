@@ -2,7 +2,7 @@
 
 This page is the reference for `nobara`, the tool that generates the solution
 of a game, builds and packs its targets, launches them while the game is
-developed, runs its scenarios, and keeps the
+developed, runs its unit tests and its scenarios, and keeps the
 generated sections of the module sheets up to date. How it works inside is described in [the tool
 page](../../tools/Nobara.Cli/README.md).
 
@@ -17,9 +17,13 @@ nobara <command> [options]
 | `-C`, `--directory <dir>` | Every command | Runs in this folder instead of the current one. |
 | `--check` | `generate`, `docs` | Fails when a file kept in version control is out of date, without changing it. Files under `obj/` are still written. |
 | `--development` | `build` | Builds for development: see [development builds](#development-builds). |
-| `--without <name>` | `test` | Skips what needs this capability, such as `gpu`. Repeat it, or separate names with commas. |
-| `--no-build` | `run`, `test` | Uses the targets as they are, without building them. |
-| `--rebuild` | `run`, `test` | Builds every target it uses, one time, even when it is up to date. |
+| `--game`, `--engine`, `--deps`, `--all` | `test` | Choose the modules whose unit tests run: see [what runs](#what-runs). |
+| `--unit-tests` | `test` | Runs the unit tests only. |
+| `--scenarios` | `test` | Runs the scenarios only. |
+| `--filter <expression>` | `test` | Runs only the unit tests that match, and no scenario. The syntax is the one of `dotnet test --filter`, such as `FullyQualifiedName~Mobs`. |
+| `--without <name>` | `test` | Skips what needs this capability, such as `gpu`, and the unit tests of this category. Repeat it, or separate names with commas. |
+| `--no-build` | `run`, `test` | Uses the targets and the unit tests as they are, without building them. |
+| `--rebuild` | `run`, `test` | Builds every target and every project of unit tests it uses, one time, even when it is up to date. |
 | `--data <folder>` | `run` | Puts the data of the game in this folder instead of `out/run/<target>/`. A relative path starts from the folder of the game. |
 | `--nologo` | `run` | Does not show the logo of Nobara when the command starts. |
 | `-- <arguments>` | `run` | Gives every argument that follows to the game. |
@@ -244,7 +248,66 @@ hot reload that `run` asks for: do not use `run --no-build` after `test` or
 
 ## `nobara test [scenario…]`
 
-Runs the scenarios of the game with the [Nobara Scenarios
+Runs the unit tests of the modules of a game, then its scenarios, and writes
+one report. The command fails when either kind fails; a failed unit test does
+not keep the scenarios from running. A game that cannot be generated, or a
+scenario file that is not valid, stops the command before it runs anything.
+
+### What runs
+
+| Command | Unit tests | Scenarios |
+| --- | --- | --- |
+| `nobara test`, `nobara test --game` | The modules of the game, listed with `<Local>`. | Yes |
+| `nobara test --engine` | The modules built from the clone of the engine. | No |
+| `nobara test --deps` | The other modules: neither of the game nor of the engine. | No |
+| `nobara test --all` | All of them. | Yes |
+| `nobara test <scenario…>` | None. | Those named |
+| `nobara test --scenarios` | None. | Yes |
+| `nobara test --unit-tests` | Those of the scope. | No |
+| `nobara test --filter <expression>` | Those of the scope that match. | No |
+
+The scope options combine: `--game --engine` tests the game and the engine. A
+scenario name or `--scenarios` runs scenarios only, so neither goes with a
+scope option, `--unit-tests`, or `--filter`: the exit code is then 2.
+
+A game with neither unit tests nor scenarios in the selection is an error, and
+so is a filter that no test matches.
+
+### Unit tests
+
+The unit tests of a module are the project `<Module>.Tests` next to its
+folder: `src/Example.Mobs.Tests/Example.Mobs.Tests.csproj` for
+`src/Example.Mobs/`. Any project that `dotnet test` can run with VSTest will
+do. A module that comes from a package ships no tests: the command names it.
+
+When there are unit tests to run, `test` first [generates](#nobara-generate)
+the game, then builds their projects in the `Debug` configuration, runs
+`dotnet test` on each in the order of their names, and reads its result
+files. With `--no-build`, it does neither: the projects must have been built
+before.
+
+A project fails when a test fails, when it does not build, when its run stops
+before the end, or when it has no test at all.
+
+`--without gpu` leaves out the tests of the category `gpu`, whatever its
+case: `[Trait("Category", "GPU")]` with xUnit. The line of the project gives
+how many test methods were left out; a project with nothing else to run is
+skipped.
+
+The results are in `out/test/unit-tests/`, emptied by each run that has unit
+tests. A scenario cannot have this name in a game with unit tests.
+
+| Path | Content |
+| --- | --- |
+| `build.log` | The output of the build of every project at once. |
+| `<project>/output.log` | The output of `dotnet test`. |
+| `<project>/*.trx` | Its result files. |
+| `<project>/left-out.txt`, `left-out.log` | The test methods that `--without` left out, and the output of their listing. |
+| `<project>/build.log`, `errors.log` | The output and the errors of the build of this project, when the build of all of them failed. |
+
+### Scenarios
+
+The scenarios of the game run with the [Nobara Scenarios
 Framework](../explanation/glossary.md#nobara-scenarios-framework): each folder of `scenarios/` that holds a
 [`scenario.nobara`](formats/scenario-nobara.md) file, in the order of their
 names, or those named. A name can hold `*`, which stands for any text:
@@ -285,9 +348,10 @@ The output goes to `out/test/`, emptied for each scenario that runs:
 | `<scenario>/<process>/` | Its data folder: `config/`, `logs/` with its crash reports, `measurements/`. A process of the same name in a later run of the scenario keeps it. |
 | `<scenario>/build-<target>.log` | The output of a build. |
 
-The console shows a line per scenario, `PASS`, `FAIL` with each reason, or
-`SKIP` with its capability, then a summary. The exit code is 0 when no
-scenario failed, skipped ones included, and 1 otherwise.
+The console shows a line per project of unit tests and per scenario, `PASS`,
+`FAIL` with each reason, or `SKIP` with its reason, then a summary that counts
+both. The exit code is 0 when nothing failed, skipped ones included, and 1
+otherwise.
 
 ### Measures
 
@@ -315,13 +379,25 @@ Each entry gives `calls`, `totalMs`, `meanMs`, `maxMs`, `allocatedBytes`, and
 | `format` | `1`. |
 | `tool`, `game` | The version of the tool and the name of the game. |
 | `started`, `durationSeconds` | When the run started, in UTC, and how long it took. |
-| `passed`, `failed`, `skipped` | The number of results of each outcome. |
-| `results` | One object per result, in the order they ran. |
+| `passed`, `failed`, `skipped` | The number of results of each outcome: a project of unit tests counts as one. |
+| `results` | One object per result, in the order they ran: the unit tests, then the scenarios. |
 
-A result has a `kind`, `scenario` in this version, a `name`, a
+A result has a `kind`, `unit-tests` or `scenario`, a `name`, a
 `description`, an `outcome` (`passed`, `failed`, or `skipped` with its
 `reason`), a `durationSeconds`, and its `failures`, one sentence each. A
-scenario adds:
+reader ignores the kinds it does not know: others may be added to the format.
+
+The result of a project of unit tests adds:
+
+| Field | Content |
+| --- | --- |
+| `module`, `scope` | The identifier of the module, and `game`, `engine`, or `deps`. |
+| `project` | The project file. |
+| `tests` | The number of tests `passed`, `failed`, and `skipped`, and of test methods `leftOut` by `--without`. |
+| `failedTests` | Each failed test: `name`, `message`, and, when known, `file` and `line`. |
+| `log`, `resultFiles` | The output of `dotnet test`, empty when it did not run, and its result files. |
+
+A scenario adds:
 
 | Field | Content |
 | --- | --- |
@@ -363,11 +439,19 @@ With `--check`, `docs` fails when a section is out of date; the CI runs it.
 ## Known limitations
 
 - Only `win-x64` is built, and only the main executable of each side.
-- `nobara new` does not exist yet; `nobara test` runs scenarios only.
+- `nobara new` does not exist yet.
 - `nobara run` launches development builds only, and does not build or start
   again when code changes.
 - `nobara run` refuses a game with a target named `run`, unless `--data` is
   given: the builds of that target would delete the data of the others.
+- `nobara test` runs the projects of unit tests one after the other, without a
+  time limit, and only with VSTest: a `global.json` that selects
+  Microsoft.Testing.Platform is not supported.
+- `nobara test --without` reads the trait `Category` only, not `TestCategory`
+  of other test frameworks. It does not count what it leaves out of a project
+  with several target frameworks: such a project fails when no test remains.
+- `nobara test --engine` tests the modules that the game uses, not the core
+  nor the other modules of the engine.
 - `nobara test` runs one scenario at a time, on the machine where it runs.
   A process stops cleanly only through its standard input: it must be an
   executable that the tool generated.
