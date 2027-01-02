@@ -19,7 +19,7 @@ from common import REPO_ROOT, SCRIPTS_DIR
 
 # Keep in sync with .github/workflows/ci.yml.
 MARKDOWNLINT = "markdownlint-cli2@0.18.1"
-MARKDOWN_GLOBS = ["docs/**/*.md", "README.md", "AGENTS.md", "src/*/README.md", "tools/*/README.md"]
+MARKDOWN_GLOBS = ["README.md", "AGENTS.md", "src/*/README.md", "tools/*/README.md"]
 
 
 def run(name: str, command: list[str]) -> bool:

@@ -2,7 +2,7 @@
 
 This file applies to every coding agent that changes this repository. The
 documentation rules in full are in
-[the documentation guide](docs/contributing/documentation.md).
+[the documentation guide](https://github.com/NobaraEngine/docs/blob/main/contributing/documentation.md).
 
 ## Git
 
@@ -23,8 +23,8 @@ documentation rules in full are in
    - Commit messages and titles are neutral: they do not refer to planning
      steps.
 4. The description explains why the change is made, then lists the
-   documentation files that were changed. It becomes the body of the
-   squashed commit.
+   documentation files that were changed and links to the pull request of the
+   pages, when there is one. It becomes the body of the squashed commit.
 5. A breaking change to a public API adds `!` to the title and a
    `BREAKING CHANGE:` paragraph to the description.
 6. Never bypass a CI check: no `#pragma warning disable`, no `<NoWarn>`, no
@@ -42,11 +42,20 @@ documentation rules in full are in
   contradicts it, report the difference.
 - Every public API member has an XML comment (`CS1591` is an error). Do not
   add filler comments to silence it.
-- A change is complete when it has code, tests, and documentation. See the
-  update matrix in the documentation guide.
+- A change is complete when it has code, tests, and documentation. Module
+  sheets and XML comments are in the pull request of the code. Guides,
+  references, explanations, and the glossary are in the repository
+  [docs](https://github.com/NobaraEngine/docs): change them in a pull request
+  opened there at the same time, and link each one to the other. The code is
+  merged first, then the pages. See
+  [the update matrix](https://github.com/NobaraEngine/docs/blob/main/contributing/documentation.md#keeping-documentation-up-to-date).
+- A link to a page is absolute and targets `main`:
+  `https://github.com/NobaraEngine/docs/blob/main/<page>`. The CI of the repository
+  docs checks it.
 - Do not document what is not implemented; list it under *Known
   limitations* instead.
-- Add every new domain term to the glossary.
+- Add every new domain term to
+  [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 - Code excerpts in guides come from compiled sample files.
 - End each task by listing the documentation files changed, or why none was.
 
@@ -79,7 +88,8 @@ later is required; Node.js is required for markdownlint.
 | License headers | `python .github/scripts/check_headers.py` |
 | Forbidden terms | `python .github/scripts/check_terms.py` |
 | Internal Markdown links | `python .github/scripts/check_links.py` |
-| Markdown style | `npx markdownlint-cli2 "docs/**/*.md" README.md AGENTS.md "src/*/README.md" "tools/*/README.md"` |
+| Links to the documentation pages | `python .github/scripts/check_links.py --clone NobaraEngine/docs=../docs` |
+| Markdown style | `npx markdownlint-cli2 README.md AGENTS.md "src/*/README.md" "tools/*/README.md"` |
 | Pull request title and description | `python .github/scripts/check_pr.py --title "chore: example" --body-file body.md` |
 | Tests of the check scripts | `python -m unittest discover -s .github/scripts/tests` |
 
