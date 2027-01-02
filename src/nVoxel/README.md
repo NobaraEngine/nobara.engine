@@ -1,5 +1,10 @@
 # nVoxel
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="logo.png">
+  <img alt="nVoxel" src="logo-light.png" width="248">
+</picture>
+
 nVoxel stores voxel worlds in dimensions, ECS-backed grids, resident 32³ chunks, compact palettes, and extensible block metadata. Its client extension nVoxel.Renderer meshes the chunks into the chunk geometry of [nRenderer](../nRenderer/README.md).
 
 The reasons for the design of the meshing are in [the meshing of chunks](https://github.com/NobaraEngine/docs/blob/main/explanation/chunk-meshing.md).
