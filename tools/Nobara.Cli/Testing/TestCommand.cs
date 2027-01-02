@@ -9,9 +9,9 @@ using Nobara.ResourceCompiler;
 namespace Nobara.Cli.Testing;
 
 /// <summary>
-/// <c>nobara test [scenario…]</c>: runs the scenarios of
-/// <c>scenarios/</c>, or those named, writes the report, and tells whether
-/// every one passed.
+/// <c>nobara test [scenario…]</c>: runs the unit tests of the modules and the
+/// scenarios of <c>scenarios/</c>, or the scenarios named, writes one report,
+/// and tells whether everything passed.
 /// </summary>
 internal static class TestCommand
 {
@@ -20,11 +20,11 @@ internal static class TestCommand
 
     /// <summary>Runs the command.</summary>
     /// <param name="directory">The folder of the game.</param>
-    /// <param name="patterns">The scenarios to run, by name, <c>*</c> standing for any text; every scenario when empty.</param>
-    /// <param name="options">How to run them.</param>
+    /// <param name="patterns">The scenarios to run, by name, <c>*</c> standing for any text; every scenario that the options select when empty.</param>
+    /// <param name="options">What to run, and how.</param>
     /// <param name="reportPath">Where to write the machine report; <c>out/test/report.json</c> when <see langword="null"/>.</param>
     /// <param name="reporter">Receives the progress and the problems.</param>
-    /// <returns><see langword="true"/> when no scenario failed.</returns>
+    /// <returns><see langword="true"/> when nothing failed.</returns>
     public static bool Run(string directory, IReadOnlyList<string> patterns, TestOptions options, string? reportPath, Reporter reporter)
     {
         var diagnostics = new DiagnosticBag();
@@ -35,12 +35,25 @@ internal static class TestCommand
         }
 
         string scenariosFolder = Path.Combine(files.Root, ScenariosFolder);
-        List<string> folders = Directory.Exists(scenariosFolder)
+        List<string> folders = options.Scenarios && Directory.Exists(scenariosFolder)
             ? Directory.EnumerateDirectories(scenariosFolder).Where(f => File.Exists(Path.Combine(f, Scenario.FileName))).Order(StringComparer.OrdinalIgnoreCase).ToList()
             : [];
-        if (folders.Count == 0)
+        if (!FindUnitTests(files, options, reporter, out IReadOnlyList<UnitTestProject> projects))
         {
-            reporter.Error($"no scenario in {scenariosFolder}: a scenario is a folder with a {Scenario.FileName} file.");
+            return false;
+        }
+
+        if (folders.Count == 0 && projects.Count == 0)
+        {
+            string noScenario = $"no scenario in {scenariosFolder}: a scenario is a folder with a {Scenario.FileName} file.";
+            const string NoUnitTests = "no unit tests: no selected module has a project <Module>.Tests next to its folder.";
+            reporter.Error(options.UnitTests == UnitTestScope.None ? noScenario : options.Scenarios ? $"{noScenario} {char.ToUpperInvariant(NoUnitTests[0])}{NoUnitTests[1..]}" : NoUnitTests);
+            return false;
+        }
+
+        if (projects.Count > 0 && folders.Any(f => string.Equals(Path.GetFileName(f), UnitTestRunner.FolderName, StringComparison.OrdinalIgnoreCase)))
+        {
+            reporter.Error($"the scenario '{UnitTestRunner.FolderName}' would write its results over those of the unit tests: give it another name.");
             return false;
         }
 
@@ -84,8 +97,10 @@ internal static class TestCommand
         string report = reportPath is null ? Path.Combine(results, "report.json") : Path.GetFullPath(reportPath, directory);
         DateTimeOffset started = DateTimeOffset.UtcNow;
         var watch = Stopwatch.StartNew();
+        var outcomes = new List<TestResult>();
+        outcomes.AddRange(RunUnitTests(files, projects, options, results, reporter));
+
         var runner = new ScenarioRunner(files, options, reporter, results);
-        var outcomes = new List<ScenarioResult>();
         foreach (Scenario scenario in scenarios)
         {
             reporter.Info($"== {scenario.Name}");
@@ -98,13 +113,106 @@ internal static class TestCommand
         int passed = outcomes.Count(r => r.Outcome == TestOutcome.Passed);
         int failed = outcomes.Count(r => r.Outcome == TestOutcome.Failed);
         int skipped = outcomes.Count(r => r.Outcome == TestOutcome.Skipped);
-        reporter.Info($"{passed} passed, {failed} failed, {skipped} skipped in {watch.Elapsed.TotalSeconds:0.0} s. Report: {report}");
-        if (failed > 0)
+        if (projects.Count > 0)
         {
-            reporter.Error($"scenarios failed: {string.Join(", ", outcomes.Where(r => r.Outcome == TestOutcome.Failed).Select(r => r.Name))}");
+            reporter.Info($"{projects.Count} projects of unit tests, {scenarios.Count} scenarios:");
+        }
+
+        reporter.Info($"{passed} passed, {failed} failed, {skipped} skipped in {watch.Elapsed.TotalSeconds:0.0} s. Report: {report}");
+        ReportFailed("unit tests", outcomes.OfType<UnitTestResult>(), reporter);
+        ReportFailed("scenarios", outcomes.OfType<ScenarioResult>(), reporter);
+
+        // A filter that matches nothing anywhere is more likely a mistake than a success.
+        if (outcomes.Count > 0 && outcomes.All(r => r is UnitTestResult { FilteredOut: true }))
+        {
+            reporter.Error($"no unit test matches the filter '{options.Filter}'.");
+            return false;
         }
 
         return failed == 0;
+    }
+
+    // Generates the game, as its unit tests need the module map, unless there is nothing to test.
+    private static bool FindUnitTests(GameFiles files, TestOptions options, Reporter reporter, out IReadOnlyList<UnitTestProject> projects)
+    {
+        projects = [];
+        if (options.UnitTests == UnitTestScope.None || (options.UnitTests == UnitTestScope.Game && !UnitTestDiscovery.GameHasTests(files)))
+        {
+            return true;
+        }
+
+        Resolution? resolution = options.NoBuild ? GameGenerator.Resolve(files, reporter) : GameGenerator.Generate(files, check: false, reporter);
+        if (resolution is null)
+        {
+            return false;
+        }
+
+        UnitTestSet found = UnitTestDiscovery.Find(resolution, options.UnitTests);
+        if (found.Packages.Count > 0)
+        {
+            reporter.Info($"Modules from packages, which ship no unit tests: {string.Join(", ", found.Packages)}.");
+        }
+
+        projects = found.Projects;
+        return true;
+    }
+
+    private static List<UnitTestResult> RunUnitTests(GameFiles files, IReadOnlyList<UnitTestProject> projects, TestOptions options, string results, Reporter reporter)
+    {
+        var outcomes = new List<UnitTestResult>();
+        if (projects.Count == 0)
+        {
+            return outcomes;
+        }
+
+        var runner = new UnitTestRunner(files, options, results);
+        if (!options.NoBuild)
+        {
+            reporter.Info($"Building {projects.Count} projects of unit tests.");
+        }
+
+        runner.Prepare(projects);
+        foreach (UnitTestProject project in projects)
+        {
+            reporter.Info($"== {project.Name}");
+            UnitTestResult result = runner.Run(project);
+            outcomes.Add(result);
+            Print(result, reporter);
+        }
+
+        return outcomes;
+    }
+
+    private static void ReportFailed(string kind, IEnumerable<TestResult> results, Reporter reporter)
+    {
+        string names = string.Join(", ", results.Where(r => r.Outcome == TestOutcome.Failed).Select(r => r.Name));
+        if (names.Length > 0)
+        {
+            reporter.Error($"{kind} failed: {names}");
+        }
+    }
+
+    private static void Print(UnitTestResult result, Reporter reporter)
+    {
+        string leftOut = result.LeftOut > 0 && result.Outcome != TestOutcome.Skipped ? $", {result.LeftOut} left out by --without" : string.Empty;
+        string counts = $"{result.Passed} passed, {result.FailedTests.Count} failed, {result.Skipped} skipped{leftOut}";
+        switch (result.Outcome)
+        {
+            case TestOutcome.Skipped:
+                reporter.Info($"SKIP {result.Name}: {result.Reason}");
+                break;
+            case TestOutcome.Passed:
+                reporter.Info($"PASS {result.Name}: {counts} ({result.Duration.TotalSeconds:0.0} s)");
+                break;
+            default:
+                foreach (string failure in result.Failures)
+                {
+                    reporter.Info("  " + failure);
+                }
+
+                reporter.Info($"FAIL {result.Name}: {counts} ({result.Duration.TotalSeconds:0.0} s); logs in {Path.Combine("out", "test", UnitTestRunner.FolderName, result.Name)}");
+                break;
+        }
     }
 
     private static void Print(ScenarioResult result, Reporter reporter)

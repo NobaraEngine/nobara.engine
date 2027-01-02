@@ -9,16 +9,25 @@ using Nobara.ResourceCompiler.Manifests;
 
 namespace Nobara.Cli.Testing;
 
-/// <summary>How <c>nobara test</c> runs its scenarios.</summary>
+/// <summary>What <c>nobara test</c> runs, and how.</summary>
 internal sealed class TestOptions
 {
-    /// <summary>Gets the capabilities the machine lacks: scenarios, processes, and budgets that need one are skipped.</summary>
+    /// <summary>Gets the capabilities the machine lacks: scenarios, processes, and budgets that need one are skipped, and so are the unit tests of that category.</summary>
     public required ISet<string> Without { get; init; }
 
-    /// <summary>Gets whether the targets are used as they are, never built.</summary>
+    /// <summary>Gets the modules whose unit tests run.</summary>
+    public UnitTestScope UnitTests { get; init; } = UnitTestScope.Game;
+
+    /// <summary>Gets whether the scenarios run.</summary>
+    public bool Scenarios { get; init; } = true;
+
+    /// <summary>Gets the filter on the unit tests, in the syntax of <c>dotnet test --filter</c>.</summary>
+    public string? Filter { get; init; }
+
+    /// <summary>Gets whether the targets and the unit tests are used as they are, never built.</summary>
     public bool NoBuild { get; init; }
 
-    /// <summary>Gets whether every target a run uses is built once, even when up to date.</summary>
+    /// <summary>Gets whether every target a run uses, and every project of unit tests, is built once, even when up to date.</summary>
     public bool Rebuild { get; init; }
 
     /// <summary>Gets the time a process has to stop once asked, before it is killed.</summary>
@@ -472,7 +481,8 @@ internal sealed class ScenarioRunner
         return text;
     }
 
-    private static void DeleteFolder(string folder)
+    /// <summary>Deletes a folder and its content, if it exists.</summary>
+    internal static void DeleteFolder(string folder)
     {
         for (int attempt = 0; Directory.Exists(folder); attempt++)
         {
