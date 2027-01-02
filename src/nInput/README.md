@@ -2,7 +2,7 @@
 
 This page is the module sheet of nInput, the input module. It describes what
 the module provides to other modules and the rules it enforces. Terms are
-defined in [the glossary](../../docs/explanation/glossary.md).
+defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -65,7 +65,7 @@ States provided: none.
 ### Actions
 
 Actions are resources of type `InputAction`, and maps of type `InputMap`,
-described in [their reference](../../docs/reference/formats/input-action.md).
+described in [their reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/input-action.md).
 
 ```xml
 <InputAction>
@@ -235,7 +235,7 @@ turned into a toggle), and goes back to the defaults (`ResetToDefault`,
   differences from the defaults only, by action identifier: an action whose
   default changes, after an update or with a mod, is not frozen by an old
   file. The format is described in [its
-  reference](../../docs/reference/formats/input-config.md).
+  reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/input-config.md).
 
 nInput reads the file while it initializes. An entry for an action that no
 module declares is ignored with a warning, and written back as it was by the
@@ -265,7 +265,7 @@ Both apply from the frame after a change.
 ## Resources
 
 The resource types `InputAction` and `InputMap`, described in [their
-reference](../../docs/reference/formats/input-action.md). The plugin
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/input-action.md). The plugin
 `Nobara.Input.Build` checks what the schema cannot: the names of the
 controls, the form of each binding, the bindings, interaction, and threshold
 that fit the kind of value, and durations above 0 (`NINP001` to `NINP006`).

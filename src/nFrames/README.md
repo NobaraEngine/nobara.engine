@@ -3,7 +3,7 @@
 This page is the module sheet of nFrames, the window module, and of its
 backend extensions nFrames.SDL2 and nFrames.Null. It describes what they
 provide to other modules and the rules they enforce. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -164,7 +164,7 @@ stops after the frame.
 ### Raw input
 
 `IWindowSystem.Input` holds the raw input events of the frame, in the order
-they happened: keys by [scancode](../../docs/explanation/glossary.md#scancode),
+they happened: keys by [scancode](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#scancode),
 mouse buttons, mouse and wheel movements, typed text, and the compositions
 of input methods. nFrames fills it at the start of each frame and empties it
 at the start of the next. It is the source of [nInput](../nInput/README.md);

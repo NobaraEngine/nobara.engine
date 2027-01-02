@@ -3,7 +3,7 @@
 This page is the module sheet of nContext, the module that drives the states
 of the application and its world sessions. It describes what the module provides to other modules
 and the rules it enforces. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -61,7 +61,7 @@ States provided: none.
 
 A state is a class that derives from `ApplicationState`. A module declares
 each state it provides in the `<States>` of its
-[`module.nobara`](../../docs/reference/formats/module-nobara.md#states), and
+[`module.nobara`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/module-nobara.md#states), and
 registers it under the same identifier while it initializes, on the side
 where it declares it:
 
@@ -159,7 +159,7 @@ neither suspended nor resumed.
 ### Start and stop
 
 When nContext starts, it reads the initial state of its side from
-`<States>` in [`engine.nobara`](../../docs/reference/formats/engine-nobara.md#states),
+`<States>` in [`engine.nobara`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/engine-nobara.md#states),
 and requests it: the initial state enters at the first frame. A side without
 an initial state, or an initial state that no active module registers, fails
 the start.
@@ -430,7 +430,7 @@ Opening the game to other players is asked by the client from the network
 module (`INetwork.OpenToNetwork`); the server then listens with UDP next to
 the memory transport, without reloading its world, and its simulation no
 longer pauses. The guide [Host a solo
-game](../../docs/guides/host-a-solo-game.md) shows the states of a client,
+game](https://github.com/NobaraEngine/docs/blob/main/guides/host-a-solo-game.md) shows the states of a client,
 from the menu to the game and back.
 
 ### Errors in states

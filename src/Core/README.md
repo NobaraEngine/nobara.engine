@@ -2,7 +2,7 @@
 
 This page is the module sheet of the core: what it provides to modules and
 to the entry point of a game, and the rules it enforces. The core is
-described in context in [the architecture page](../../docs/explanation/architecture.md).
+described in context in [the architecture page](https://github.com/NobaraEngine/docs/blob/main/explanation/architecture.md).
 
 ## Purpose
 
@@ -62,7 +62,7 @@ manifests, resources, and schemas.
 | `WorldPosition`, `WorldTransform` | Positions and transforms with the same precision everywhere in the world, shared by the modules that place things in it, in `Nobara.Core.Mathematics`. |
 | `Logger`, `ILogSink` | Structured logging. |
 | `EnginePaths` | The data folders: config, worlds, mods, cache, logs, profiles. |
-| `[HotPath]`, `[AllocatingWork]`, `[LoopCallback]`, `[UsesOptionalDependency]`, `[DeterministicGeneration]` | The attributes that [the engine analyzers](../../docs/reference/analyzers.md) read. |
+| `[HotPath]`, `[AllocatingWork]`, `[LoopCallback]`, `[UsesOptionalDependency]`, `[DeterministicGeneration]` | The attributes that [the engine analyzers](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md) read. |
 
 <!-- nobara:generated:begin states -->
 States provided: none.
@@ -124,7 +124,7 @@ with it.
 
 Each context runs its loop on its loop thread. The phases, their order, the
 fixed phase, and the tick rate come from `<Loop>` in
-[`engine.nobara`](../../docs/reference/formats/engine-nobara.md). The core
+[`engine.nobara`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/engine-nobara.md). The core
 does not know what a phase contains; a phase declared for one side does not
 exist in the context of the other side. A distribution without `<Loop>` runs
 `Input`, `Simulation` (fixed), `PostSimulation`, and `Render` (client only),
@@ -462,7 +462,7 @@ modules that only run on the client.
 
 ### Presentation of the modules
 
-A module may declare in [`<About>`](../../docs/reference/formats/module-nobara.md#about)
+A module may declare in [`<About>`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/module-nobara.md#about)
 of its `module.nobara` what a list of modules shows. `ModuleInfo.About` gives
 the texts and the links, with an empty string for each one that the module
 leaves out. `ReadLogo` and `ReadBanner` give the bytes of the PNG images, or
@@ -488,7 +488,7 @@ of an assembly that is not part of the distribution, or that was refused.
 ### Configuration keys
 
 The keys of the modules of this repository are listed in [the configuration
-keys reference](../../docs/reference/configuration-keys.md).
+keys reference](https://github.com/NobaraEngine/docs/blob/main/reference/configuration-keys.md).
 
 A module declares its keys in `<Settings>` of its `module.nobara`, and reads
 them with `context.Settings`, typed: `GetBool`, `GetInt`, `GetFloat`,

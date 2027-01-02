@@ -6,7 +6,7 @@ each build target, refuses any composition of modules that cannot run,
 launches the game during its development, and runs its unit tests and its
 automated scenarios. In the engine repository, it generates the solution and keeps the generated
 sections of the module sheets up to date. Every command is described in [the
-command-line reference](../../docs/reference/cli.md).
+command-line reference](https://github.com/NobaraEngine/docs/blob/main/reference/cli.md).
 
 ## Running it
 
@@ -65,7 +65,7 @@ version of the tool.
 
 ### Module repositories
 
-A [module repository](../../docs/reference/formats/repository-nobara.md) names
+A [module repository](https://github.com/NobaraEngine/docs/blob/main/reference/formats/repository-nobara.md) names
 clones in its `repository.nobara`: `RepositoryGraph` reads the modules of the
 engine, of the repository, and of every module repository reached through the
 named ones, and checks that they agree on the engine and that each module has
@@ -178,7 +178,7 @@ every test needs a capability from an empty one.
 ### Scenario runs
 
 `nobara test` runs the scenarios of the [Nobara Scenarios
-Framework](../../docs/explanation/glossary.md#nobara-scenarios-framework). It
+Framework](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#nobara-scenarios-framework). It
 reads every selected `scenario.nobara` before it runs one, and
 runs the scenarios one after the other. For a run, it chooses its ports by
 binding a UDP and a TCP socket of the loopback to the same port, all held

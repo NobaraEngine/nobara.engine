@@ -3,32 +3,32 @@
 This page is the module sheet of nAudio, the audio module, and of its backend
 extension nAudio.OpenAL. It describes what they provide to other modules and
 the rules they enforce. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
 nAudio keeps the audio data of a game and plays it. It defines the resource
-type `Sound`, the [sound events](../../docs/explanation/glossary.md#sound-event)
-that modules play, with their [variants](../../docs/explanation/glossary.md#variant)
+type `Sound`, the [sound events](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#sound-event)
+that modules play, with their [variants](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#variant)
 and their settings, and the resource type `Bus`, the tree of
-[buses](../../docs/explanation/glossary.md#bus) that mixes them. It provides
+[buses](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#bus) that mixes them. It provides
 the default tree, numbers the sound events, and, on a client, decodes their
 Ogg Vorbis files with NVorbis in background jobs, in memory or in blocks for
-[streaming](../../docs/explanation/glossary.md#streaming). Its build plugin
+[streaming](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#streaming). Its build plugin
 converts WAV and FLAC sources to Ogg Vorbis when the module that declares them
 is built.
 
 On a client, nAudio plays sounds through a neutral API, on the device of an
-audio [backend](../../docs/explanation/glossary.md#backend) that an extension
-registers: [voices](../../docs/explanation/glossary.md#voice), real or
-[virtual](../../docs/explanation/glossary.md#virtual-voice), the volumes of
-the buses, the [listener](../../docs/explanation/glossary.md#listener), sounds
+audio [backend](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#backend) that an extension
+registers: [voices](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#voice), real or
+[virtual](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#virtual-voice), the volumes of
+the buses, the [listener](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#listener), sounds
 at a position or attached to a
-[sound anchor](../../docs/explanation/glossary.md#sound-anchor),
-[persistent emitters](../../docs/explanation/glossary.md#persistent-emitter),
-and the chain of [emission processors](../../docs/explanation/glossary.md#emission-processor)
-with [reverberation buses](../../docs/explanation/glossary.md#reverberation-bus).
-The layers are described in [the voices of nAudio](../../docs/explanation/audio-voices.md).
+[sound anchor](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#sound-anchor),
+[persistent emitters](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#persistent-emitter),
+and the chain of [emission processors](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#emission-processor)
+with [reverberation buses](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#reverberation-bus).
+The layers are described in [the voices of nAudio](https://github.com/NobaraEngine/docs/blob/main/explanation/audio-voices.md).
 
 On a server, nAudio plays nothing: its emission service sends the sounds of
 the world to the clients near them, which play them (see
@@ -141,7 +141,7 @@ Each optional dependency is used by one isolation class:
 Resolve the services with `context.Resolve<ISoundRegistry>()` and
 `context.Resolve<IAudioSystem>()`, from the initialization of a module that
 depends on `nobara.audio`, and call them on the loop thread of the context.
-The guide [Play a sound](../../docs/guides/play-a-sound.md) walks through
+The guide [Play a sound](https://github.com/NobaraEngine/docs/blob/main/guides/play-a-sound.md) walks through
 them.
 
 ### Sound events
@@ -274,7 +274,7 @@ applies no distance model of its own.
 The volume of an adjustable bus, from 0 to 1, multiplies the volumes of the
 buses below it. `SetBusVolume` changes it from the next frame;
 `SaveBusVolumes` writes the volumes that differ from 1 to
-[`config/audio.xml`](../../docs/reference/formats/audio-config.md), which
+[`config/audio.xml`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/audio-config.md), which
 nAudio reads when it initializes.
 
 While nGame pauses the game, the sounds of every bus but `ui`, `music`, and
@@ -331,7 +331,7 @@ output exists, nAudio tries again every second, and the sounds wait.
 
 ### nAudio.OpenAL
 
-The guide [Choose and configure the audio backend](../../docs/guides/choose-the-audio-backend.md)
+The guide [Choose and configure the audio backend](https://github.com/NobaraEngine/docs/blob/main/guides/choose-the-audio-backend.md)
 walks through the distribution and the keys.
 
 nAudio.OpenAL runs on the client only. It opens the default output device
@@ -422,7 +422,7 @@ entity it does not hold, a malformed message) is counted and ignored.
 emissions no client heard, and those of an entity that is not replicated;
 on a client, the sounds received, played, and ignored. Once warm, an
 emission allocates no managed memory (checked by a test). The guide
-[Play a sound from the server](../../docs/guides/play-a-sound-from-the-server.md)
+[Play a sound from the server](https://github.com/NobaraEngine/docs/blob/main/guides/play-a-sound-from-the-server.md)
 walks through it.
 
 ## Events
@@ -450,9 +450,9 @@ None.
 ## Resources
 
 The resource types `Sound` and `Bus`, described in their references:
-[`Sound`](../../docs/reference/formats/sound.md) and
-[`Bus`](../../docs/reference/formats/bus.md). The guide
-[Add a sound](../../docs/guides/add-a-sound.md) walks through a module that
+[`Sound`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/sound.md) and
+[`Bus`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/bus.md). The guide
+[Add a sound](https://github.com/NobaraEngine/docs/blob/main/guides/add-a-sound.md) walks through a module that
 declares sounds.
 
 The plugin `Nobara.Audio.Build` checks what the schema cannot (`NAUD001` to

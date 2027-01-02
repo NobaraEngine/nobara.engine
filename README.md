@@ -3,7 +3,7 @@
 Nobara is a modular voxel game engine written in C# on .NET. A game is an
 assembly of modules on top of a small core.
 
-![A voxel world with trees and glass blocks on a grass plain, under the debug windows of the lighting, the frame and tick rates, and the inventories](docs/images/debug-tools.webp)
+![A voxel world with trees and glass blocks on a grass plain, under the debug windows of the lighting, the frame and tick rates, and the inventories](.github/images/debug-tools.webp)
 
 *A test world, with the debug tools of [nDebug](src/nDebug/README.md) open.*
 
@@ -21,7 +21,7 @@ first platform modules, [nEvent](src/nEvent/README.md),
 [nWorld](src/nWorld/README.md), [nFluid](src/nFluid/README.md), [Motion](src/Motion/README.md), and the render pipeline
 [UNGP](src/UNGP/README.md), exist; there is no release yet. The world generator
 [Heightmap](https://github.com/NobaraEngine/nobara.heightmap) has its own repository. Start with [the architecture
-overview](docs/explanation/architecture.md).
+overview](https://github.com/NobaraEngine/docs/blob/main/explanation/architecture.md).
 
 ## Building
 
@@ -37,7 +37,7 @@ python .github/scripts/check_all.py
 ```
 
 Games are built with the command-line tool `nobara`, described in [the
-command-line reference](docs/reference/cli.md).
+command-line reference](https://github.com/NobaraEngine/docs/blob/main/reference/cli.md).
 
 ## Contributions
 

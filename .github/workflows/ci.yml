@@ -76,7 +76,9 @@ jobs:
         with:
           python-version: "3.12"
       # Keep the markdownlint version in sync with .github/scripts/check_all.py.
-      - run: npx --yes markdownlint-cli2@0.18.1 "docs/**/*.md" README.md AGENTS.md "src/*/README.md" "tools/*/README.md"
+      - run: npx --yes markdownlint-cli2@0.18.1 README.md AGENTS.md "src/*/README.md" "tools/*/README.md"
+      # Links to the documentation repository are checked by the CI of that
+      # repository: a page may be merged right after the code it describes.
       - run: python .github/scripts/check_links.py
 
   scripts:

@@ -6,28 +6,28 @@ written with, which give the same bits on every machine, and the resources that
 describe generators and biomes.
 
 The reasons for the design are in [deterministic
-generation](../../docs/explanation/deterministic-generation.md).
+generation](https://github.com/NobaraEngine/docs/blob/main/explanation/deterministic-generation.md).
 
 ## Purpose
 
 nWorld gives the code that generates a world what it needs to be
-[deterministic](../../docs/explanation/glossary.md#deterministic-generation):
+[deterministic](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#deterministic-generation):
 `DeterministicMath` replaces the functions of `Math` whose result changes with
 the platform, `GenerationSeed` and `DerivedRandom` replace a global random
 number generator, and `Noise` gives coherent noises that stay correct a billion
 blocks from the origin.
 
-It also defines [biomes](../../docs/explanation/glossary.md#biome) and
-[generators](../../docs/explanation/glossary.md#generator) as data, so that a
+It also defines [biomes](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#biome) and
+[generators](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#generator) as data, so that a
 module adds or changes one of them without touching the others.
 
 A generator module registers a type of generator, made of
-[stages](../../docs/explanation/glossary.md#generation-stage). nWorld runs them in
+[stages](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#generation-stage). nWorld runs them in
 jobs for the chunks that nVoxel asks for, and hands over the finished chunks.
-[Write a generator](../../docs/guides/write-a-generator.md) goes through one.
+[Write a generator](https://github.com/NobaraEngine/docs/blob/main/guides/write-a-generator.md) goes through one.
 
 With nSave, a world keeps its seed, its chunks, and its [generation
-settings](../../docs/explanation/glossary.md#generation-settings), and nWorld
+settings](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#generation-settings), and nWorld
 tells when they changed.
 
 ## Status
@@ -250,7 +250,7 @@ its module, and the chunk fails.
 ### Features
 
 A generator declares one stage for its
-[features](../../docs/explanation/glossary.md#feature), with `StageList.AddFeatures`.
+[features](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#feature), with `StageList.AddFeatures`.
 It gives the heights of the ground, which the features of the surface need:
 
 ```csharp
@@ -258,21 +258,21 @@ stages.AddFeatures("example.terrain.features", heights);
 ```
 
 Any module then adds trees, ores, or plants to the biomes of any other with a
-[`Feature`](../../docs/reference/formats/feature.md) resource, and new shapes with
+[`Feature`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/feature.md) resource, and new shapes with
 `IGeneratorRegistry.RegisterFeatureType`: see [Add a
-feature](../../docs/guides/add-a-feature.md).
+feature](https://github.com/NobaraEngine/docs/blob/main/guides/add-a-feature.md).
 
 A chunk places its own part of each feature and waits for no other chunk to do so:
 
 1. It goes through the places drawn in the chunks around, as far as the
-   [extent](../../docs/explanation/glossary.md#feature-extent) of each feature. Their
+   [extent](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#feature-extent) of each feature. Their
    draws come from the identifier of the feature and from the chunk where it starts, so
    every chunk finds the same ones.
 2. It checks the whole feature, with the parts that fall in other chunks, against the
    blocks that the previous stage left. All the chunks that the feature crosses thus
    accept it or refuse it together.
 3. It places the blocks that it holds. The [order of the
-   features](../../docs/reference/formats/feature.md#features-that-meet) decides where
+   features](https://github.com/NobaraEngine/docs/blob/main/reference/formats/feature.md#features-that-meet) decides where
    two of them meet.
 
 The radii of the stage follow the extents of the features that are there: 0 without any,
@@ -286,7 +286,7 @@ turns this module off, the new chunks are generated without its features, with a
 ### Structures
 
 A generator declares one stage for its
-[structures](../../docs/explanation/glossary.md#structure), with `StageList.AddStructures`,
+[structures](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#structure), with `StageList.AddStructures`,
 before the one of the features. It gives an `IGroundHeight`, which tells the height of the
 ground at any place from the seed alone:
 
@@ -297,8 +297,8 @@ stages.AddStructures("example.terrain.structures", context => new Ground(context
 Without it, only the structures at a fixed height are placed. The stage reads no chunk
 around its own.
 
-Any module then adds a [`Structure`](../../docs/reference/formats/structure.md), made of
-[templates](../../docs/reference/formats/structure-template.md):
+Any module then adds a [`Structure`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/structure.md), made of
+[templates](https://github.com/NobaraEngine/docs/blob/main/reference/formats/structure-template.md):
 
 1. The first chunk near a square of the placement decides its structure: origin, height,
    biome, turns, and the template of each piece. This reads the generator, never a block, and
@@ -319,7 +319,7 @@ thread.
 client has the window "Structure export": it selects two corners, nRenderer draws the box, and
 the server writes the file in `exports/structures/` of its data folder. Only a server in
 development mode answers. See [Export and place a
-structure](../../docs/guides/export-a-structure.md).
+structure](https://github.com/NobaraEngine/docs/blob/main/guides/export-a-structure.md).
 
 With nSave, the section `nobara.world/structures` of the dimension keeps the structures of
 which a chunk entered the world, with their pieces. A change in the resources moves none of
@@ -351,14 +351,14 @@ marker is not handled again.
 
 A chunk has one biome for each cell of 4 × 4 × 4 blocks, 512 in all, so a cave
 may have another biome than the ground above it.
-[Read the biome of a position](../../docs/guides/read-the-biome-of-a-position.md)
+[Read the biome of a position](https://github.com/NobaraEngine/docs/blob/main/guides/read-the-biome-of-a-position.md)
 shows how to use them.
 
 They come from the first of these that has them:
 
 1. the save, in the section `nobara.world/biomes` of the chunk;
 2. the generator: before the first stage, its
-   [selector](../../docs/reference/formats/generator.md#selector) fills
+   [selector](https://github.com/NobaraEngine/docs/blob/main/reference/formats/generator.md#selector) fills
    `GenerationData.Biomes`, which the stages read and may change;
 3. the selector again, for a chunk that no stage generates, above or under the
    band, or that was saved without biomes. The save keeps these biomes when it
@@ -378,7 +378,7 @@ identifier, and the save keeps it: the biome comes back with its module. A clien
 receives the placeholder.
 
 With nNetwork.Voxel, the biomes go with the blocks, as the [chunk
-attachment](../../docs/explanation/glossary.md#chunk-attachment)
+attachment](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#chunk-attachment)
 `nobara.world/biomes`: the number of biomes, the index of each one in the session
 table `world.biomes`, and the cells. A client drops an attachment that is not valid:
 the chunk shows the placeholder, or keeps the biomes that it had.
@@ -428,18 +428,18 @@ The color is the first of these that exists:
 The border between two biomes is sharp, and follows the cells of 4 × 4 × 4 blocks.
 A change of the biomes of a chunk remeshes that chunk. The colors that blocks may
 take count in the [palette of
-tints](../../docs/explanation/glossary.md#palette-of-tints), which holds 127: a color
+tints](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#palette-of-tints), which holds 127: a color
 that several biomes share counts once, and one that no block and no fluid asks for does not
 count.
 
 A fluid takes a color of its biome with the same property: see [the `Fluid`
-resource](../../docs/reference/formats/fluid.md#tags-and-free-properties).
+resource](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid.md#tags-and-free-properties).
 
 ### Generation of a chunk
 
 nVoxel asks for a chunk; nWorld answers `Later`, and wakes it once it is
 finished. Meanwhile, the chunk is a
-[proto-chunk](../../docs/explanation/glossary.md#proto-chunk), outside the world:
+[proto-chunk](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#proto-chunk), outside the world:
 
 1. The heights of its column are found first, from the finished chunks of the
    column, down from the top of the band until every highest opaque block is
@@ -469,7 +469,7 @@ the biome selector, the new chunks are refused.
 
 `IPregeneration.Start` generates the chunks of a vertical cylinder, from its center
 outward and each column from the top. [Generate an area before anyone goes
-there](../../docs/guides/pregenerate-an-area.md) goes through one.
+there](https://github.com/NobaraEngine/docs/blob/main/guides/pregenerate-an-area.md) goes through one.
 
 The chunks take the way of those of a player: nWorld holds a ticket of nVoxel on
 256 of them at most, and nSave keeps each finished one. A visit gives the same
@@ -505,14 +505,14 @@ from its proto-chunks, with new instances of the stages. The second time, the ch
 that a stage needs go through it in the opposite order. The results of each stage are
 compared in each chunk: the first stage that differs is in
 `ChunkRegeneration.DivergentStage`. When the two are the same, the
-[natural](../../docs/explanation/glossary.md#natural-channel) blocks of the chunk in
+[natural](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#natural-channel) blocks of the chunk in
 memory are compared with them, which finds a change of settings or of code.
 
 ### Generation window
 
 With nDebug and nNetwork, a client has the window "Generation": [a map of the biomes, of
 the axes, and of the structures, the stage of each chunk, and the time of the
-stages](../../docs/guides/debug-windows.md#look-at-the-generation-of-a-world). Only a
+stages](https://github.com/NobaraEngine/docs/blob/main/guides/debug-windows.md#look-at-the-generation-of-a-world). Only a
 server in development mode answers, twice per second while the window is open; it draws
 the map in a job, and sends it when it changes. The messages have no field for the
 seed.
@@ -539,7 +539,7 @@ the save holds before it builds the dimensions:
   fingerprints of their templates, and the members of the tags that they name.
 
 The settings have a
-[fingerprint](../../docs/explanation/glossary.md#settings-fingerprint),
+[fingerprint](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#settings-fingerprint),
 `DimensionGeneration.Fingerprint`: the SHA-256 of all that. Resources are sorted by
 identifier, so the order in which the modules load changes nothing. The versions
 of the modules do not count: an update that changes no data gives no warning. A
@@ -584,19 +584,19 @@ One chunk that needs more proto-chunks than the limit is generated all the same.
 
 | Type | Prefix | Content |
 | --- | --- | --- |
-| [`Biome`](../../docs/reference/formats/biome.md) | `biome:` | Colors, climate, tags, and free properties. |
-| [`Generator`](../../docs/reference/formats/generator.md) | `generator:` | Type, band, selector, and stages. |
-| [`Feature`](../../docs/reference/formats/feature.md) | `feature:` | Shape, placement, and biomes of a tree, an ore, or a plant. |
-| [`Structure`](../../docs/reference/formats/structure.md) | `structure:` | Placement, height, pieces, and biomes of a building. |
+| [`Biome`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/biome.md) | `biome:` | Colors, climate, tags, and free properties. |
+| [`Generator`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/generator.md) | `generator:` | Type, band, selector, and stages. |
+| [`Feature`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/feature.md) | `feature:` | Shape, placement, and biomes of a tree, an ore, or a plant. |
+| [`Structure`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/structure.md) | `structure:` | Placement, height, pieces, and biomes of a building. |
 
 The schemas of other modules may import
-[`<Noise>`](../../docs/reference/formats/noise.md) and
-[`<Target>`](../../docs/reference/formats/generator.md#target).
+[`<Noise>`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/noise.md) and
+[`<Target>`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/generator.md#target).
 
 ## Constraints
 
 - The assembly is marked `[assembly: DeterministicGeneration]`: the [rules of
-  deterministic generation](../../docs/reference/analyzers.md#deterministic-generation-rules)
+  deterministic generation](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#deterministic-generation-rules)
   apply to all its code. An assembly that implements `IBiomeParameters`,
   `IGeneratorSettings`, or `IFeatureShape` follows them too.
 - The registries never change after they are built, so any thread may read them.

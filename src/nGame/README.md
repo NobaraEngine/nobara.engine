@@ -2,7 +2,7 @@
 
 This page is the module sheet of nGame, the master of the simulation tick. It
 describes what the module provides to other modules and the rules it
-enforces. Terms are defined in [the glossary](../../docs/explanation/glossary.md).
+enforces. Terms are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -333,7 +333,7 @@ None.
 
 The distribution inserts stages, adds constraints, and disables systems
 without changing the code of the modules, in the `<ModuleConfig>` block of
-[`engine.nobara`](../../docs/reference/formats/engine-nobara.md):
+[`engine.nobara`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/engine-nobara.md):
 
 ```xml
 <ModuleConfig module="nobara.game">

@@ -6,7 +6,7 @@ the propagation of both channels from block to block within a budget per
 tick, the light of the terrain around the other grids, and the brightness
 query that gameplay modules read, dynamic lights included.
 
-The reasons for the design are in [voxel lighting](../../docs/explanation/voxel-lighting.md).
+The reasons for the design are in [voxel lighting](https://github.com/NobaraEngine/docs/blob/main/explanation/voxel-lighting.md).
 
 ## Purpose
 

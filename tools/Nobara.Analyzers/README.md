@@ -5,7 +5,7 @@ compile time: hot path rules, no mutable static state, no `async` in loop
 code, isolation of optional dependencies, the content of contract
 assemblies, and the determinism of world generation. This page covers how the
 analyzers are built, shipped, and tested. The diagnostics themselves are
-described in [the analyzer reference](../../docs/reference/analyzers.md).
+described in [the analyzer reference](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md).
 
 ## How a project receives them
 
@@ -75,4 +75,4 @@ that the analyzers run where they should.
 
 ## Known limitations
 
-See the [analyzer reference](../../docs/reference/analyzers.md#known-limitations).
+See the [analyzer reference](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#known-limitations).

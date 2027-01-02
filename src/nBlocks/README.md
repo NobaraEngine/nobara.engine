@@ -2,7 +2,7 @@
 
 This page is the module sheet of nBlocks, the block registry. It describes
 what the module provides to other modules and the rules it enforces. Terms
-are defined in [the glossary](../../docs/explanation/glossary.md).
+are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -60,7 +60,7 @@ States provided: none.
 ### The registry
 
 Blocks are resources of type `Block`, described in [the `Block`
-reference](../../docs/reference/formats/block.md). The core decodes them once
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/block.md). The core decodes them once
 per process; each context builds its own block types from them.
 
 1. While modules register, nBlocks publishes its two services.
@@ -75,7 +75,7 @@ per process; each context builds its own block types from them.
 Each type has an index: 0 for the air, then the other types sorted by
 identifier, in ordinal order. The states of a type are contiguous, and the
 air is state 0. The [placeholder
-block](../../docs/explanation/glossary.md#placeholder-block),
+block](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-block),
 `IBlockRegistry.Placeholder`, stands for the blocks that the context lacks.
 The same blocks give the same indices on every side and in
 every load. Use indices in memory and on the network between sides that
@@ -224,7 +224,7 @@ type above the value of the distribution.
 ## Resources
 
 The resource type `Block`, described in [its
-reference](../../docs/reference/formats/block.md), the air,
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/block.md), the air,
 `block:nobara.air`, and the placeholder, `block:nobara.placeholder`: an opaque
 cube with a single state, no item, and no behavior. An override may change
 its look, its shape, or its hardness, but gives it neither a state property nor

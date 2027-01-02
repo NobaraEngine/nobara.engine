@@ -7,7 +7,7 @@
 // was written with; a reader refuses a version newer than its own. The data
 // of a module (a component, a section) is nested in bytes, so that a reader
 // without that module reads everything else and keeps those bytes as they are.
-// See docs/reference/formats/save-records.md.
+// See https://github.com/NobaraEngine/docs/blob/main/reference/formats/save-records.md.
 syntax = "proto3";
 
 package nobara.save;

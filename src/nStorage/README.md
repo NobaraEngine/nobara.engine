@@ -2,24 +2,24 @@
 
 This page is the module sheet of nStorage, the toolkit for storing items. It
 describes what the module provides to other modules and the rules it
-enforces. Terms are defined in [the glossary](../../docs/explanation/glossary.md).
+enforces. Terms are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
-nStorage defines the [item stack](../../docs/explanation/glossary.md#item-stack),
+nStorage defines the [item stack](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#item-stack),
 the public type that every module storing or moving items uses: an item, a
 quantity, and the components of the stack, kept as
-[interned components](../../docs/explanation/glossary.md#interned-components).
-It gives [unique identities](../../docs/explanation/glossary.md#unique-identity)
+[interned components](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#interned-components).
+It gives [unique identities](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#unique-identity)
 to items that ask for one, and writes stacks to a save and to the network. It
-gives [inventories](../../docs/explanation/glossary.md#inventory) made of
+gives [inventories](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#inventory) made of
 lists and spatial grids, whose layouts are resources and which change by
-atomic [transactions](../../docs/explanation/glossary.md#inventory-transaction).
+atomic [transactions](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#inventory-transaction).
 A server sends an inventory to the clients it opens it to, and they predict
 their own transactions. An inventory may [belong to a block, an entity, a
 player, or the world](#attached-inventories), and is saved with it. nStorage
 defines no concrete container: a game [builds its
-own](../../docs/guides/build-an-inventory.md).
+own](https://github.com/NobaraEngine/docs/blob/main/guides/build-an-inventory.md).
 
 ## Status
 
@@ -174,7 +174,7 @@ receives a unique identity in each of its stacks, the component
 own messages: the item by its object identifier, and each difference by the
 name of its component type, with the version and the protobuf message that
 the type gives ([nItems](../nItems/README.md#persistent-item-components)). The
-layout is in [the item stack reference](../../docs/reference/formats/item-stack.md).
+layout is in [the item stack reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/item-stack.md).
 
 `FromRecord` reads it back in any context, whatever the indices of its items:
 
@@ -183,7 +183,7 @@ layout is in [the item stack reference](../../docs/reference/formats/item-stack.
 - a component that differs and has no protobuf message cannot be written:
   `ToRecord` throws `ItemComponentNotSerializableException`;
 - a stack whose item no module defines becomes a stack of the [placeholder
-  item](../../docs/explanation/glossary.md#placeholder-item);
+  item](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-item);
 - a record without an item, or a value that is not a valid message of its type,
   fails with `ItemStackFormatException`.
 
@@ -212,7 +212,7 @@ placeholder and its quantity.
 
 An inventory is an object outside the entity worlds, made of named sections.
 It is created from a layout, which an [`Inventory`
-resource](../../docs/reference/formats/inventory.md) or code describes:
+resource](https://github.com/NobaraEngine/docs/blob/main/reference/formats/inventory.md) or code describes:
 
 - A **list** has a number of slots, and one stack in each.
 - A **grid** has columns and rows of cells. A stack covers the cells of its
@@ -292,9 +292,9 @@ transaction; its changes are delivered after those under way.
 A server sends an inventory to a client with `IInventories.Open`: its content
 first, then the slots that each transaction changes, through a [byte
 object](../nNetwork/README.md#byte-objects) of nNetwork. The guide [Open a
-shared container](../../docs/guides/open-a-shared-container.md) shows it.
+shared container](https://github.com/NobaraEngine/docs/blob/main/guides/open-a-shared-container.md) shows it.
 
-- `Open` returns a [view](../../docs/explanation/glossary.md#inventory-view).
+- `Open` returns a [view](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#inventory-view).
   The client receives the inventory until its last view is disposed, its
   connection closes, or the world session ends. nStorage does not check that
   the player may open it: the game does, before the call.
@@ -317,7 +317,7 @@ section changes, but not what changed.
 ### Requests of a client
 
 `Apply` on a client, with inventories that it received, is a
-[request](../../docs/explanation/glossary.md#inventory-request). The same
+[request](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#inventory-request). The same
 code runs on both sides:
 
 1. The client evaluates the transaction with its rules. When it is refused,
@@ -331,7 +331,7 @@ code runs on both sides:
 
 What a client shows is the content of the server with the requests that wait
 on top, the [provisional
-layer](../../docs/explanation/glossary.md#provisional-layer). When the server
+layer](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#provisional-layer). When the server
 sends something, the client applies one whole frame of the server at once: it
 takes the layer off, applies the changes, and runs the requests that still
 wait again. One that no longer passes is not shown, but stays until its
@@ -374,7 +374,7 @@ anyone else changed the inventory since.
 `IInventories.Create` gives an inventory that the game keeps itself.
 `IInventoryOwners` gives those that belong to something, and that nStorage
 closes and saves with it. The guide [Give an inventory to a block or an
-entity](../../docs/guides/give-an-inventory-to-a-block-or-an-entity.md) shows
+entity](https://github.com/NobaraEngine/docs/blob/main/guides/give-an-inventory-to-a-block-or-an-entity.md) shows
 them.
 
 | Owner | Needs | Layout | Saved in |
@@ -418,7 +418,7 @@ one with a component without a protobuf message, with the rule
 `nobara.storage.saved`.
 
 The form in a save is in [the inventory
-records](../../docs/reference/formats/inventory-record.md). The inventory of a
+records](https://github.com/NobaraEngine/docs/blob/main/reference/formats/inventory-record.md). The inventory of a
 player is saved with them rather than with their entity, so that a new entity
 does not lose it.
 
@@ -456,7 +456,7 @@ None.
 
 nStorage defines the resource type `Inventory`, with the prefix `inventory:`,
 described in [the `Inventory`
-reference](../../docs/reference/formats/inventory.md). The plugin
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/inventory.md). The plugin
 `Nobara.Storage.Build` checks it when a module is built.
 
 nStorage reads the free property `Inventory` of `Block` resources, the object

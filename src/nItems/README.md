@@ -3,7 +3,7 @@
 This page is the module sheet of nItems, the item registry, and of its client
 extension nItems.Renderer, which shows items. It describes what the modules
 provide to other modules and the rules they enforce. Terms
-are defined in [the glossary](../../docs/explanation/glossary.md).
+are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -107,7 +107,7 @@ States provided: none.
 ### The registry
 
 Items are resources of type `Item`, described in [the `Item`
-reference](../../docs/reference/formats/item.md). The core decodes them once
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/item.md). The core decodes them once
 per process; each context builds its own item types from them.
 
 1. While modules initialize, they register their component types, declare
@@ -127,7 +127,7 @@ An item derived from the resource of another type, such as the item of a
 block, gives the identifier of its source in `ItemType.DerivedFrom`. nItems
 does not know the source type.
 
-The [placeholder item](../../docs/explanation/glossary.md#placeholder-item),
+The [placeholder item](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-item),
 `IItemRegistry.Placeholder`, stands for the items that the context lacks.
 
 ### Item components
@@ -202,7 +202,7 @@ public sealed class EngravingConverter : IItemComponentConverter<Engraving, Engr
   values without knowing their C# type.
 
 The guide [Declare a persistent item
-component](../../docs/guides/declare-a-persistent-item-component.md) walks
+component](https://github.com/NobaraEngine/docs/blob/main/guides/declare-a-persistent-item-component.md) walks
 through it.
 
 ### Usage
@@ -325,11 +325,11 @@ nItems.Renderer shows an item as the first of these that it has:
    of the block in the world, with its textures, its tint, and its opacity,
    and every face showing;
 3. the sprite of its `<Visual>`, as an [extruded
-   sprite](../../docs/explanation/glossary.md#extruded-sprite).
+   sprite](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#extruded-sprite).
 
 An item with none of them, or whose resource is missing, has no mesh: a warning
 names it the first time it is asked for, and its icon is a magenta and black
-checker. The [placeholder item](../../docs/explanation/glossary.md#placeholder-item)
+checker. The [placeholder item](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-item)
 is shown as a sprite with this checker.
 
 Blocks and sprites are centered on the origin, and the cell of a block or the
@@ -351,7 +351,7 @@ faces of blocks are, without the light of the world.
 
 ### Icons
 
-An [item icon](../../docs/explanation/glossary.md#item-icon) is drawn the first
+An [item icon](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#item-icon) is drawn the first
 time `GetIcon` asks for it, then kept. `GetIcon` returns at once: until the icon is drawn, it
 shows a provisional image, a dim square, and `IsReady` is `false`. At most
 `itemsrenderer.iconsPerFrame` icons are drawn in a frame, in a pass of the
@@ -371,7 +371,7 @@ layer is the top of the icon. The background is transparent and the colors are
 multiplied by alpha: blend them with the factors one and one minus the source
 alpha.
 
-[Show an item](../../docs/guides/show-an-item.md) walks through both uses.
+[Show an item](https://github.com/NobaraEngine/docs/blob/main/guides/show-an-item.md) walks through both uses.
 
 In development mode, a hot reload of an item, or of the texture, the model, the
 material, or the block it shows makes its mesh and its icon again. The icon
@@ -380,7 +380,7 @@ keeps its layer and its image until then; `Version` counts the changes.
 ### Turning icons
 
 `CreateTurningIcon` gives a [turning
-icon](../../docs/explanation/glossary.md#turning-icon), for an item that a user
+icon](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#turning-icon), for an item that a user
 interface puts forward, such as the selected slot of an inventory. nItems.Renderer
 knows nothing of the selection: the caller sets `Item` and `Angle`, at the
 speed it wants, and disposes the icon.
@@ -442,7 +442,7 @@ These keys are read when the module starts.
 ## Resources
 
 The resource type `Item`, described in [its
-reference](../../docs/reference/formats/item.md), and the placeholder,
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/item.md), and the placeholder,
 `item:nobara.placeholder`, which has no component and no limit to its stacks: an
 override cannot change that. The plugin of the type, `Nobara.Items.Build`, checks what the schema cannot: a `<Visual>` without
 model or sprite (`NITM001`), and a component declared twice (`NITM002`). The

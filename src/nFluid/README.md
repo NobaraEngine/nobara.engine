@@ -6,9 +6,9 @@ or any other that a module defines.
 ## Purpose
 
 nFluid defines the resource type
-[`Fluid`](../../docs/reference/formats/fluid.md) and holds the [fluid
-layer](../../docs/explanation/glossary.md#fluid-layer): what each cell contains,
-up to the [capacity](../../docs/explanation/glossary.md#capacity) that its block
+[`Fluid`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid.md) and holds the [fluid
+layer](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#fluid-layer): what each cell contains,
+up to the [capacity](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#capacity) that its block
 leaves. A module reads, fills, and drains it, and hears what changed. The layer
 is saved with the chunks, sent to the clients with them, and kept up to date there.
 
@@ -16,9 +16,9 @@ On the server, nFluid moves the fluids of the terrain. Those of the mode `Levels
 fall, run toward the nearest drop, and dry up without their source. Those of the
 mode `Volume` fall and level, and keep every unit.
 Fluids react with each other and with blocks, as the
-[`FluidReaction`](../../docs/reference/formats/fluid-reaction.md) resources say, and
+[`FluidReaction`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid-reaction.md) resources say, and
 sweep away the blocks that they destroy.
-[Fluids](../../docs/explanation/fluids.md) explains these rules and their cost.
+[Fluids](https://github.com/NobaraEngine/docs/blob/main/explanation/fluids.md) explains these rules and their cost.
 
 With nLighting, a fluid may [emit light and filter it](#light). With nPhysics, it
 [lifts, slows, and carries](#bodies-in-a-fluid) the bodies and the characters in it.
@@ -118,7 +118,7 @@ answered the request of a block there.
 | --- | --- |
 | `Fluid` | A fluid: mode, viscosity, flow distance, forming of sources, density, drag, current, appearance, and its resource. |
 | `FluidReaction`, `FluidReactionResult` | A reaction: the fluid, what it touches, its conditions, its priority, and what both cells become. |
-| `FluidCell` | What a cell holds, in 16 bits: the fluid, an amount from 0 to 255, and whether it is a [source](../../docs/explanation/glossary.md#source) or part of a [reservoir](../../docs/explanation/glossary.md#reservoir). |
+| `FluidCell` | What a cell holds, in 16 bits: the fluid, an amount from 0 to 255, and whether it is a [source](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#source) or part of a [reservoir](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#reservoir). |
 | `FluidCapacity` | What a block leaves: the largest amount, and the openings of each face. |
 | `FluidWrite` | A cell and its content, for writes in a batch. |
 | `FluidActivity`, `FluidBacklog` | The cells that the simulation follows, and how late it is on its budget. |
@@ -164,7 +164,7 @@ orientation:
   cells: both must be open at the same place. A slab at the bottom of its cell
   is open at the top, half open on its sides, and closed at the bottom.
 
-Two [free properties](../../docs/reference/formats/nof.md#free-properties) of a
+Two [free properties](https://github.com/NobaraEngine/docs/blob/main/reference/formats/nof.md#free-properties) of a
 block change it, per state if needed:
 
 | Property | Type | Effect |
@@ -195,10 +195,10 @@ int faces = simulation.GetDirections(terrain, position);             // a bit pe
   there without a source goes away at the next step.
 - A volume that is written stays, and moves on. The sum of the cells changes only by
   `IFluidSimulation.Balance` and by the writes of the modules.
-- `Fill` with less than 8 units on dry ground leaves [residue](../../docs/explanation/glossary.md#residue),
+- `Fill` with less than 8 units on dry ground leaves [residue](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#residue),
   which goes away at the next step. Pour larger amounts.
 - Mark a cell with `FluidCell.WithReservoir` and write it to make a
-  [reservoir](../../docs/explanation/fluids.md#reservoirs) or to end it.
+  [reservoir](https://github.com/NobaraEngine/docs/blob/main/explanation/fluids.md#reservoirs) or to end it.
 - `GetDirections` is for the mode `Levels`: it gives 0 for a volume.
 - The changes of a flow are told by `IFluidLayer.Subscribe`, as the others are.
 
@@ -228,7 +228,7 @@ each context answers from its own layer, server or client.
 - A cell is filled from its bottom, to its amount out of its capacity: 102 units in a cell
   of air stand 0.4 block high.
 - The density and the drag are the `<Density>` and the `<Drag>` of the
-  [`Fluid`](../../docs/reference/formats/fluid.md#content). Two fluids in a box count by
+  [`Fluid`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid.md#content). Two fluids in a box count by
   their volumes there.
 - Down a box, the immersed part is exact. Across, it is exact up to 4 cells on an axis; a
   larger box is read in 4 columns along it, so its cost stays bounded.
@@ -244,9 +244,9 @@ tick system that calls them declares the read of `IVoxelWorlds.ChunkAccess`.
 
 ### Reactions
 
-The [`FluidReaction`](../../docs/reference/formats/fluid-reaction.md) resources of every
+The [`FluidReaction`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid-reaction.md) resources of every
 module are there without a call: see [make two fluids
-react](../../docs/guides/make-two-fluids-react.md). A module that computes a reaction registers it while it
+react](https://github.com/NobaraEngine/docs/blob/main/guides/make-two-fluids-react.md). A module that computes a reaction registers it while it
 initializes, before nFluid starts:
 
 ```csharp
@@ -282,7 +282,7 @@ one, take it out with `Remove`: `Cancel` keeps them all. A block of several cell
 ### Fluids in a generated world
 
 The extension `nobara.fluid.world` lets the [generation
-stages](../../docs/explanation/glossary.md#generation-stage) of
+stages](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#generation-stage) of
 [nWorld](../nWorld/README.md) write fluids in `FluidGeneration.Cells`, which enter the
 world with the blocks. On the server, `IFluidGeneration` creates the tools. All of them
 fill a cell up to its capacity, with sources for a fluid of the mode `Levels`, or with a
@@ -292,10 +292,10 @@ reservoir when it is asked:
 | --- | --- |
 | `FluidFill.FillUnder` | Fills every cell up to a height, or only those over the ground: a sea. |
 | `FluidFill.TryPlace` | Fills one cell: a spring, which runs once its chunk is loaded. |
-| `FluidPools` | Fills closed hollows: lakes on the ground, [pools](../../docs/explanation/glossary.md#fluid-pool) on the floor of the caves. |
+| `FluidPools` | Fills closed hollows: lakes on the ground, [pools](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#fluid-pool) on the floor of the caves. |
 
-[Add a lake to a generator](../../docs/guides/add-a-lake-to-a-generator.md) uses them, and
-[fluids](../../docs/explanation/fluids.md#fluids-made-by-generation) explains why what
+[Add a lake to a generator](https://github.com/NobaraEngine/docs/blob/main/guides/add-a-lake-to-a-generator.md) uses them, and
+[fluids](https://github.com/NobaraEngine/docs/blob/main/explanation/fluids.md#fluids-made-by-generation) explains why what
 they place is at rest. The generator [Heightmap](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md#sea-lakes-and-pockets)
 has a sea, lakes, and pockets as resources.
 
@@ -336,21 +336,21 @@ updates and their bytes on both sides.
 ### Drawing
 
 nFluid.Renderer has no service and no key: with it in the distribution, a client draws the
-fluids of every grid. [Fluids](../../docs/explanation/fluids.md#the-surface-that-a-client-draws)
+fluids of every grid. [Fluids](https://github.com/NobaraEngine/docs/blob/main/explanation/fluids.md#the-surface-that-a-client-draws)
 explains the surface, its smoothing, and its current.
 
 | What | From |
 | --- | --- |
-| Texture | `<Appearance texture="…">` of the [`Fluid`](../../docs/reference/formats/fluid.md#appearance), or the checker of a missing block, as for a fluid that no module defines. |
+| Texture | `<Appearance texture="…">` of the [`Fluid`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid.md#appearance), or the checker of a missing block, as for a fluid that no module defines. |
 | Opacity | The alpha of the texture. The fluid is drawn with the transparent faces of the chunks when a texel is not opaque, and with the opaque ones otherwise, such as lava. |
-| Color | `<Appearance color="…">`, or the color of the biome for a fluid with the property `<RenderBiomeTint>` when nWorld is there. The colors count in the [palette of tints](../../docs/explanation/glossary.md#palette-of-tints). |
+| Color | `<Appearance color="…">`, or the color of the biome for a fluid with the property `<RenderBiomeTint>` when nWorld is there. The colors count in the [palette of tints](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#palette-of-tints). |
 | Light | The light of the cell. |
 | Rate of the texture | Near 5 / viscosity times per second, among 1/8, 1/4, 1/2, 1, 2, 4, and 8. |
 
 The changes of a chunk mesh it again once per tick that brings some, so at the cadence of
 the updates, after the blocks that a player changed. Another renderer of fluids reads the
 channel of the layer, `IFluidLayer.Channel`, with a [layer mesher of its
-own](../../docs/guides/draw-a-layer-of-the-chunks.md).
+own](https://github.com/NobaraEngine/docs/blob/main/guides/draw-a-layer-of-the-chunks.md).
 
 ### Debug window
 
@@ -361,13 +361,13 @@ dimension of the player, the residue removed, the volume lost to blocks, and the
 reservoirs with what they gave and took. With nRenderer, it draws the amounts and the
 directions of the 2,048 nearest cells, up to 12 blocks around the player. The
 server computes these values and sends them only while the window is open, and only
-in [development mode](../../docs/explanation/glossary.md#development-mode).
+in [development mode](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#development-mode).
 
 ### Blocks and fluids
 
 - A block placed in a fluid keeps what fits beside it. The rest leaves the cell:
   for a fluid whose mode is `Volume`, the simulation puts it [in the cells
-  around](../../docs/explanation/fluids.md#a-block-placed-in-a-volume). What finds
+  around](https://github.com/NobaraEngine/docs/blob/main/explanation/fluids.md#a-block-placed-in-a-volume). What finds
   no room is listed in `FluidChanges.Displaced`, and is lost unless a module puts it
   elsewhere. In a grid that is not the terrain, all of it is listed. For the mode
   `Levels`, and for a reservoir, it is not told.
@@ -416,8 +416,8 @@ that is received again while it is in memory is told as a whole.
 
 | Type | Prefix | Content |
 | --- | --- | --- |
-| [`Fluid`](../../docs/reference/formats/fluid.md) | `fluid:` | Mode, viscosity, flow distance, forming of sources, density, drag, current, and appearance. |
-| [`FluidReaction`](../../docs/reference/formats/fluid-reaction.md) | `fluidreaction:` | A fluid, what it touches, conditions, priority, and what both cells become. |
+| [`Fluid`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid.md) | `fluid:` | Mode, viscosity, flow distance, forming of sources, density, drag, current, and appearance. |
+| [`FluidReaction`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/fluid-reaction.md) | `fluidreaction:` | A fluid, what it touches, conditions, priority, and what both cells become. |
 
 ## Constraints
 
