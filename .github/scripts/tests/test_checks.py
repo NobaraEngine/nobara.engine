@@ -143,6 +143,62 @@ class LinkTests(TempRepo):
         self.write("docs/a.md", "# A\n\n[ref]: missing.md\n")
         self.assertEqual(len(check_links.check(self.root)), 1)
 
+    def test_rejects_link_whose_text_spans_two_lines(self):
+        self.write("docs/a.md", "# A\n\nSee [the other\npage](missing.md).\n")
+        self.assertEqual(check_links.check(self.root), ["docs/a.md:4: broken link 'missing.md'"])
+
+
+class RepositoryLinkTests(TempRepo):
+    """Links to another repository, checked against a clone of it."""
+
+    PAGES = "https://github.com/Example/pages"
+
+    def setUp(self):
+        super().setUp()
+        self.write("pages/guide.md", "# Guide\n\n## First step\n")
+        self.write("pages/src/Widget.cs", "class Widget {}\n")
+
+    def check(self):
+        return check_links.check(self.root / "code", {"Example/pages": self.root / "pages"})
+
+    def test_accepts_files_folders_and_anchors(self):
+        self.write(
+            "code/a.md",
+            f"[a]({self.PAGES}/blob/main/guide.md) [b]({self.PAGES}/blob/main/guide.md#first-step)\n"
+            f"[c]({self.PAGES}/tree/main/src) [d]({self.PAGES}/blob/main/src/Widget.cs#L1)\n"
+            f"[e]({self.PAGES}) [f]({self.PAGES}/tree/main)\n",
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_rejects_missing_file(self):
+        self.write("code/a.md", f"[a]({self.PAGES}/blob/main/missing.md)\n")
+        self.assertEqual(self.check(), [f"a.md:1: broken link '{self.PAGES}/blob/main/missing.md'"])
+
+    def test_rejects_unknown_anchor(self):
+        self.write("code/a.md", f"[a]({self.PAGES}/blob/main/guide.md#nowhere)\n")
+        self.assertIn("unknown anchor '#nowhere'", self.check()[0])
+
+    def test_ignores_the_case_of_the_repository(self):
+        self.write("code/a.md", "[a](https://github.com/example/Pages/blob/main/missing.md)\n")
+        self.assertEqual(len(self.check()), 1)
+
+    def test_ignores_other_repositories_and_other_branches(self):
+        self.write(
+            "code/a.md",
+            "[a](https://github.com/Example/other/blob/main/missing.md)\n"
+            f"[b]({self.PAGES}/blob/v1/missing.md)\n",
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_checks_the_text_of_source_files(self):
+        self.write(
+            "code/a.cs",
+            f"// See {self.PAGES}/blob/main/guide.md.\n"
+            f'const string Help = "{self.PAGES}/blob/main/guide.md#";\n'
+            f"// See {self.PAGES}/blob/main/missing.md.\n",
+        )
+        self.assertEqual(self.check(), [f"a.cs:3: broken link '{self.PAGES}/blob/main/missing.md'"])
+
 
 class PullRequestTests(TempRepo):
     scopes = {"Core", "nBlocks", "Sdk", "Cli"}
@@ -213,6 +269,17 @@ class RootOptionTests(TempRepo):
         self.assert_result(0, "OK", "check_links.py")
         self.write("docs/b.md", "[b](missing.md)\n")
         self.assert_result(1, "docs/b.md:1: broken link", "check_links.py")
+
+    def test_links_to_a_clone(self):
+        self.write("README.md", "[a](https://github.com/Example/pages/blob/main/a.md)\n")
+        pages = self.root / "pages"
+        pages.mkdir()
+        self.assert_result(0, "OK", "check_links.py")
+        self.assert_result(1, "broken link", "check_links.py", "--clone", f"Example/pages={pages}")
+        (pages / "a.md").write_text("# A\n", encoding="utf-8")
+        self.assert_result(0, "OK", "check_links.py", "--clone", f"Example/pages={pages}")
+        self.assert_result(2, "does not exist", "check_links.py", "--clone", "Example/pages=nowhere")
+        self.assert_result(2, "must look like", "check_links.py", "--clone", "pages")
 
     def test_terms_of_the_engine_apply_without_a_list(self):
         term = check_terms.load_terms()[0]
