@@ -77,4 +77,13 @@ internal sealed class Reporter
             _output.WriteLine(line);
         }
     }
+
+    /// <summary>Writes the error output of a child process, as it comes.</summary>
+    public void RawError(string line)
+    {
+        lock (_gate)
+        {
+            _error.WriteLine(line);
+        }
+    }
 }

@@ -1,7 +1,8 @@
 # The `nobara` command-line tool
 
 This page is the reference for `nobara`, the tool that generates the solution
-of a game, builds and packs its targets, runs its scenarios, and keeps the
+of a game, builds and packs its targets, launches them while the game is
+developed, runs its scenarios, and keeps the
 generated sections of the module sheets up to date. How it works inside is described in [the tool
 page](../../tools/Nobara.Cli/README.md).
 
@@ -17,8 +18,11 @@ nobara <command> [options]
 | `--check` | `generate`, `docs` | Fails when a file kept in version control is out of date, without changing it. Files under `obj/` are still written. |
 | `--development` | `build` | Builds for development: see [development builds](#development-builds). |
 | `--without <name>` | `test` | Skips what needs this capability, such as `gpu`. Repeat it, or separate names with commas. |
-| `--no-build` | `test` | Runs the targets as they are, without building them. |
-| `--rebuild` | `test` | Builds every target that a run uses once, even when it is up to date. |
+| `--no-build` | `run`, `test` | Uses the targets as they are, without building them. |
+| `--rebuild` | `run`, `test` | Builds every target it uses, one time, even when it is up to date. |
+| `--data <folder>` | `run` | Puts the data of the game in this folder instead of `out/run/<target>/`. A relative path starts from the folder of the game. |
+| `--nologo` | `run` | Does not show the logo of Nobara when the command starts. |
+| `-- <arguments>` | `run` | Gives every argument that follows to the game. |
 | `--report <file>` | `test` | Writes the report to this file instead of `out/test/report.json`. |
 | `-h`, `--help` | | Shows the usage. |
 | `--version` | | Shows the version of the tool. |
@@ -93,7 +97,7 @@ dotnet build "Example Kit.slnx"
 | Two clones provide the same module. | `NRC200` |
 
 [`nobara docs`](#nobara-docs) works in a module repository too; `build`,
-`package`, and `test` need a game.
+`package`, `run`, and `test` need a game.
 
 ## `nobara build [target]`
 
@@ -158,7 +162,8 @@ without ReadyToRun, and does not pack the target. Its executable accepts
 `--hot-reload`: the game then runs in development mode and reloads the `.nof`
 files of the modules built from projects when they change. See [the hot reload
 page](../../tools/Nobara.HotReload/README.md). A release executable refuses
-`--hot-reload`.
+`--hot-reload`. [`nobara run`](#nobara-run-target) builds and launches in one
+command.
 
 ### Launch options
 
@@ -175,6 +180,68 @@ Packs the installed game of one target, or of every target, into
 `out/<target>.zip`, as the last step of `build` does. The target must have
 been built.
 
+## `nobara run <target…>`
+
+Builds targets for development, launches them with hot reload, and waits for
+them to end:
+
+```sh
+nobara run client
+nobara run server client
+nobara run client -- --profile
+```
+
+At least one target is required: without one, the command fails with the exit
+code 2 and lists the targets of `build.nobara`. Target names ignore case.
+
+1. Every target that is [out of date](#up-to-date-targets) is built, as
+   `nobara build <target> --development` does. When a build fails, nothing is
+   launched. A target that is out of date but still running is refused.
+2. The processes start in the order given, without waiting for each other,
+   with `--hot-reload --data <folder>`, then the arguments after `--`.
+   They run in the current folder, with the environment of the command.
+3. The command ends when every process has ended. One that ends does not stop
+   the others: closing the window of the client leaves the server running.
+
+A `.nof` file that changes is reloaded while the game runs. Any other change,
+such as C# code, needs the command to be stopped and run again.
+
+| | One target | Several targets |
+| --- | --- | --- |
+| Console | The process has it: its colors, and its input. | Each line of output follows the name of its target, as in `[server] …`; the processes receive no input. |
+| `--data`, `-- <arguments>` | Accepted. | Refused, with the exit code 2. |
+
+The data of the game, such as its worlds and its logs, is in
+`out/run/<target>/`. Builds do not touch this folder, so a world outlives
+them; delete it to start afresh. The settings of the player in the user data
+of the system are neither read nor changed. A folder given to `--data` inside
+the folder of the game, but outside `out/`, counts as a source: the target is
+then built again each time the game writes there. To launch the same target
+twice, such as two clients, run the command a second time with `--data` and
+another folder.
+
+Ctrl+C asks every process to stop cleanly, and the command waits for them. A
+second Ctrl+C kills them, with the processes they started. The games end with
+the command, even when the command itself is killed. A game interrupted while
+it loads, before its first frame, ends at once with an error.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Every process ended with the exit code 0. |
+| 1 | A process ended with another exit code, which is shown with the crash report it wrote; or nothing was launched, since a file of the game cannot be read, a build failed, or a target is missing or still running. |
+| 2 | The command line cannot be understood: no target, an unknown one, one given twice, or an option that several targets refuse. |
+
+### Up-to-date targets
+
+`run` and `test` build a target only when it is out of date: when a file of
+the game, of a module built from a project, or of the core of a clone of the
+engine changed since its last build, or when the command needs the other kind
+of build, development or release. Both kinds share `out/<target>/`, so going
+from one to the other builds the target again. `--no-build` uses the targets
+as they are; `--rebuild` builds them once anyway. A release build refuses the
+hot reload that `run` asks for: do not use `run --no-build` after `test` or
+`build`.
+
 ## `nobara test [scenario…]`
 
 Runs the scenarios of the game with the [Nobara Scenarios
@@ -189,16 +256,10 @@ For each scenario, `test`:
 1. skips it when it needs a capability given to `--without`;
 2. runs its steps in order: a `<Build>` builds a target and checks the result
    and the output of the build; a `<Run>` builds the targets of its processes
-   when they are out of date, chooses its free ports, starts its processes,
+   when they are [out of date](#up-to-date-targets), chooses its free ports, starts its processes,
    waits for them to end, and checks them;
 3. kills every process still running when the runs take longer than the
    timeout of the scenario, and fails it.
-
-A target is out of date when a file of the game, of a module built from a
-project, or of the core of a clone of the engine changed since its last
-build, or when the run needs the other kind of build, development or
-release. `--no-build` uses the targets as they are; `--rebuild` builds them
-once anyway.
 
 Each process starts with `--data <folder> --test` and the arguments of the
 scenario, its settings written to `config/settings.xml` of its data folder.
@@ -302,8 +363,11 @@ With `--check`, `docs` fails when a section is out of date; the CI runs it.
 ## Known limitations
 
 - Only `win-x64` is built, and only the main executable of each side.
-- `nobara run` and `nobara new` do not exist yet; `nobara test` runs
-  scenarios only.
+- `nobara new` does not exist yet; `nobara test` runs scenarios only.
+- `nobara run` launches development builds only, and does not build or start
+  again when code changes.
+- `nobara run` refuses a game with a target named `run`, unless `--data` is
+  given: the builds of that target would delete the data of the others.
 - `nobara test` runs one scenario at a time, on the machine where it runs.
   A process stops cleanly only through its standard input: it must be an
   executable that the tool generated.

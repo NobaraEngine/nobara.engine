@@ -641,7 +641,8 @@ reference](../reference/analyzers.md#deterministic-generation-rules).
 
 ### Development build
 
-A build of a target for development, made with `nobara build --development`:
+A build of a target for development, made with `nobara build --development` or
+by `nobara run`:
 debug configuration, no ReadyToRun, no archive. Its executable accepts
 `--hot-reload`. See [the command-line reference](../reference/cli.md#development-builds).
 

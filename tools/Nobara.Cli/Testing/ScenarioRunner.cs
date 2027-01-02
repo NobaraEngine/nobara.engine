@@ -455,7 +455,8 @@ internal sealed class ScenarioRunner
             _ => string.Empty,
         };
 
-    private static IEnumerable<string> CrashReports(string data)
+    /// <summary>The crash reports of a data folder, the oldest first.</summary>
+    internal static IEnumerable<string> CrashReports(string data)
     {
         string logs = Path.Combine(data, "logs");
         return Directory.Exists(logs) ? Directory.EnumerateFiles(logs, "crash-*.txt").Order(StringComparer.Ordinal).ToList() : [];

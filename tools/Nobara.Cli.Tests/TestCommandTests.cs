@@ -165,7 +165,9 @@ public sealed class TestCommandTests : IDisposable
         Assert.Contains("the scenario did not end within 2 s: server still running", result.Output, StringComparison.Ordinal);
         Assert.Contains("client: not started: server was not ready in time", result.Output, StringComparison.Ordinal);
         Assert.Contains("server: exit code 0: it did not exit and was killed", result.Output, StringComparison.Ordinal);
-        Assert.Empty(System.Diagnostics.Process.GetProcessesByName("Example GameServer"));
+
+        // Other tests run the same stand-in, in folders of their own: Windows deletes the executable only once it ended.
+        File.Delete(Path.Combine(_game.Root, "out", "server", "Example GameServer.exe"));
     }
 
     [Fact]
@@ -287,7 +289,7 @@ public sealed class TestCommandTests : IDisposable
     /// <summary>Installs the stand-in as the executable of a target: its launcher finds FakeGame.dll next to it.</summary>
     internal static void InstallFake(GameFolder game, string target, string executable)
     {
-        string source = Path.Combine(EngineFeed.Repository, "tools", "Nobara.Cli.Tests", "FakeGame", "bin", EngineFeed.BuildConfiguration, "net10.0");
+        string source = ToolProcess.FakeGameFolder;
         string folder = Path.Combine(game.Root, "out", target);
         Directory.CreateDirectory(folder);
         foreach (string file in new[] { "FakeGame.dll", "FakeGame.runtimeconfig.json", "FakeGame.deps.json" })
