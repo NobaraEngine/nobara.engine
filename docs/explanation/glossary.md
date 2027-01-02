@@ -455,7 +455,8 @@ columns of blocks. See [voxel worlds](voxel-worlds.md#height-maps-and-queries).
 
 The module of the reference [generator](#generator), whose ground has one height for
 each column of blocks. Not to be confused with the [height map](#height-map) of a
-column. See [its module sheet](../../src/Heightmap/README.md).
+column. It has its own repository. See [its module
+sheet](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md).
 
 ### Client clock lead
 

@@ -50,7 +50,7 @@ A structure names at least one biome, tag, or generator. The biome that counts i
 one at its origin.
 
 The generator must have a stage for structures. Those of the type
-[`nobara.heightmap.terrain`](../../../src/Heightmap/README.md) have one.
+[`nobara.heightmap.terrain`](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md) have one.
 
 ## Placement
 

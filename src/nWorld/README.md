@@ -645,7 +645,7 @@ The schemas of other modules may import
 ## Known limitations
 
 - nWorld provides no generator, only what one is written with.
-  [Heightmap](../Heightmap/README.md) is one.
+  [Heightmap](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md) is one.
 - Without nSave, the seed and the settings are lost with the session: the game
   gives the same ones each time.
 - Features are blocks: none places an entity, or data in a block.

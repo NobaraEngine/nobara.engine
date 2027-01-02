@@ -2,8 +2,9 @@
 
 This guide adds a swamp to the world of another module, without a line of code and
 without changing that module. The resources come from
-`src/Heightmap/Nobara.Heightmap.Tests/Samples/swamp.nof`, which the tests of
-Heightmap compile and load.
+[`swamp.nof`](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/Nobara.Heightmap.Tests/Samples/swamp.nof),
+which the tests of [Heightmap](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md)
+compile and load.
 
 Prerequisites:
 

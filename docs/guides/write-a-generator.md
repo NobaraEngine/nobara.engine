@@ -267,7 +267,7 @@ reference](../reference/formats/generator.md#selector). [Read the biome of a
 position](read-the-biome-of-a-position.md) shows how a stage uses the biomes and
 mixes them near their borders.
 
-[Heightmap](../../src/Heightmap/README.md) is a whole generator written this way, with
+[Heightmap](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md) is a whole generator written this way, with
 its resources: relief, layers, and caves.
 
 ## Check the generator
