@@ -14,7 +14,7 @@ namespace Nobara.Network.Generators;
 internal static class Descriptors
 {
     private const string Category = "Nobara.Network";
-    private const string Help = "https://github.com/maelkobura/nobara.engine/blob/main/docs/reference/analyzers.md#";
+    private const string Help = "https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#";
 
     public static readonly DiagnosticDescriptor InvalidType = new(
         "NOB601",
