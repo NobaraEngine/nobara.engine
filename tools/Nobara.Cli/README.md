@@ -3,8 +3,8 @@
 `Nobara.Cli` is the command-line tool `nobara`. It turns the folder of a game
 into a generated solution, then into an installed game and a zip archive for
 each build target, refuses any composition of modules that cannot run,
-launches the game during its development, and runs its automated scenarios. In
-the engine repository, it generates the solution and keeps the generated
+launches the game during its development, and runs its unit tests and its
+automated scenarios. In the engine repository, it generates the solution and keeps the generated
 sections of the module sheets up to date. Every command is described in [the
 command-line reference](../../docs/reference/cli.md).
 
@@ -38,7 +38,7 @@ the same entry to its own manifest, and the feed of the clone to its
 | `package` | Packs a built target again. |
 | `docs` | Rewrites the generated sections of `src/*/README.md`. |
 | `run` | Builds the named targets for development when out of date, starts them with `--hot-reload` and a data folder in `out/run/`, and waits for them to end. |
-| `test` | Reads the scenarios, then, for each: builds the targets it uses when out of date, starts its processes, stops them, and checks their output and their measures; writes `out/test/report.json`. |
+| `test` | Finds the unit tests of the selected modules and reads the scenarios. Builds the projects of unit tests and runs each with `dotnet test`; then, for each scenario: builds the targets it uses when out of date, starts its processes, stops them, and checks their output and their measures; writes `out/test/report.json`. |
 
 ### Resolution of the modules
 
@@ -150,6 +150,31 @@ Before a build, the tool opens the executable of the target for writing, which
 Windows refuses while it runs: the build would otherwise delete a part of the
 installed game before it fails.
 
+### Unit test runs
+
+`nobara test` finds the project `<Module>.Tests` next to each module of the
+scope. A module is of the game when `<Local>` lists it, of the engine when the
+nearest clone above it is one of the engine, and a dependency otherwise. The
+modules are resolved only when there are unit tests to find: a game whose own
+modules have none goes straight to its scenarios.
+
+Every project is first built at once, through the solution
+`obj/nobara/unit-tests.slnx`, which shares the build of their common
+references. When that fails, each project is built alone, so that only those
+that do not compile fail. Their first errors come from a log that MSBuild
+writes for errors only.
+
+Each project then runs with `dotnet test --no-build` and the TRX logger. The
+tool reads the counts, the messages, and the places of the failures in the
+result files, never in the console output, which depends on the language of
+the SDK. The place of a failure is the first frame of its stack trace whose
+source file exists on the machine.
+
+`--without` becomes the filter `Category!=<name>`. Since a test that the filter
+leaves out is absent from the result files, the tool also asks `dotnet vstest`
+to list the tests of these categories in a file: this tells a project whose
+every test needs a capability from an empty one.
+
 ### Scenario runs
 
 `nobara test` runs the scenarios of the [Nobara Scenarios
@@ -189,8 +214,8 @@ compiler](../Nobara.ResourceCompiler/README.md#diagnostics); the tool adds:
 | `NCLI008` | A game or a module repository would build the engine or a module from two clones. |
 | `NCLI009` | A module that a game takes from a module repository requires a module that the game does not override. |
 
-The exit code is 0 on success, 1 when problems were found or a scenario
-failed, and 2 when the command line cannot be understood.
+The exit code is 0 on success, 1 when problems were found or a unit test or
+a scenario failed, and 2 when the command line cannot be understood.
 
 ## Building and testing
 
@@ -203,6 +228,7 @@ The tests of generation, refusals, module sheets, and scenarios run in
 scratch folders. The tests of `run` and `test` install a stand-in executable,
 `tools/Nobara.Cli.Tests/FakeGame/`, as the executables of a game, and give
 it what to do through its environment: log, write measures, wait, crash.
+The tests of unit test runs build small projects in scratch games.
 Those of `run` start the tool in a console of its own, without a window, and
 send Ctrl+C to it.
 The tests of a whole build pack the core, the resource compiler, and the hot
@@ -236,4 +262,9 @@ runtime packs from nuget.org.
   watches under `--test`; another executable is killed past the timeout.
 - `run` and `test` find a target out of date by its files only: a change of the SDK,
   or of a package of the same version, needs `--rebuild`.
-- `test` runs scenarios only; it does not run unit tests.
+- `test` runs the projects of unit tests one after the other, without a time
+  limit, and with VSTest only, not with Microsoft.Testing.Platform.
+- `test --without` reads the trait `Category` only, and does not count what it
+  leaves out of a project of unit tests with several target frameworks.
+- `test --engine` tests the modules of the engine that the game uses, not the
+  core, which is not a module.

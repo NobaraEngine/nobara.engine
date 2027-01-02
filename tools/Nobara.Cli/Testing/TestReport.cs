@@ -14,8 +14,8 @@ internal enum TestOutcome
     Skipped,
 }
 
-/// <summary>What a scenario did, and why it passed or failed.</summary>
-internal sealed class ScenarioResult
+/// <summary>The result of a scenario or of a project of unit tests.</summary>
+internal abstract class TestResult
 {
     public required string Name { get; init; }
 
@@ -23,7 +23,7 @@ internal sealed class ScenarioResult
 
     public TestOutcome Outcome { get; set; } = TestOutcome.Passed;
 
-    /// <summary>Gets or sets why the scenario was skipped.</summary>
+    /// <summary>Gets or sets why it was skipped.</summary>
     public string Reason { get; set; } = string.Empty;
 
     public TimeSpan Duration { get; set; }
@@ -31,15 +31,19 @@ internal sealed class ScenarioResult
     /// <summary>Gets the reasons of the failure, one line each.</summary>
     public List<string> Failures { get; } = [];
 
-    public List<BuildResult> Builds { get; } = [];
-
-    public List<RunResult> Runs { get; } = [];
-
     public void Fail(string reason)
     {
         Outcome = TestOutcome.Failed;
         Failures.Add(reason);
     }
+}
+
+/// <summary>What a scenario did, and why it passed or failed.</summary>
+internal sealed class ScenarioResult : TestResult
+{
+    public List<BuildResult> Builds { get; } = [];
+
+    public List<RunResult> Runs { get; } = [];
 }
 
 /// <summary>A build of a target: one the scenario checks, or one its runs needed.</summary>
@@ -102,7 +106,7 @@ internal sealed class ProcessResult
 /// <summary>Writes the machine report of <c>nobara test</c>: JSON, format 1.</summary>
 internal static class TestReport
 {
-    public static void Write(string path, string game, DateTimeOffset started, TimeSpan duration, IReadOnlyList<ScenarioResult> results)
+    public static void Write(string path, string game, DateTimeOffset started, TimeSpan duration, IReadOnlyList<TestResult> results)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using FileStream file = File.Create(path);
@@ -117,19 +121,29 @@ internal static class TestReport
         writer.WriteNumber("failed", results.Count(r => r.Outcome == TestOutcome.Failed));
         writer.WriteNumber("skipped", results.Count(r => r.Outcome == TestOutcome.Skipped));
         writer.WriteStartArray("results");
-        foreach (ScenarioResult result in results)
+        foreach (TestResult result in results)
         {
-            WriteScenario(writer, result);
+            writer.WriteStartObject();
+            writer.WriteString("kind", result is UnitTestResult ? "unit-tests" : "scenario");
+            WriteCommon(writer, result);
+            if (result is UnitTestResult unitTests)
+            {
+                WriteUnitTests(writer, unitTests);
+            }
+            else if (result is ScenarioResult scenario)
+            {
+                WriteScenario(writer, scenario);
+            }
+
+            writer.WriteEndObject();
         }
 
         writer.WriteEndArray();
         writer.WriteEndObject();
     }
 
-    private static void WriteScenario(Utf8JsonWriter writer, ScenarioResult result)
+    private static void WriteCommon(Utf8JsonWriter writer, TestResult result)
     {
-        writer.WriteStartObject();
-        writer.WriteString("kind", "scenario");
         writer.WriteString("name", result.Name);
         writer.WriteString("description", result.Description);
         writer.WriteString("outcome", Name(result.Outcome));
@@ -146,6 +160,52 @@ internal static class TestReport
         }
 
         writer.WriteEndArray();
+    }
+
+    private static void WriteUnitTests(Utf8JsonWriter writer, UnitTestResult result)
+    {
+        writer.WriteString("module", result.Project.Module);
+        writer.WriteString("scope", result.Project.Scope switch
+        {
+            UnitTestScope.Game => "game",
+            UnitTestScope.Engine => "engine",
+            _ => "deps",
+        });
+        writer.WriteString("project", result.Project.File);
+        writer.WriteStartObject("tests");
+        writer.WriteNumber("passed", result.Passed);
+        writer.WriteNumber("failed", result.FailedTests.Count);
+        writer.WriteNumber("skipped", result.Skipped);
+        writer.WriteNumber("leftOut", result.LeftOut);
+        writer.WriteEndObject();
+        writer.WriteStartArray("failedTests");
+        foreach (FailedTest test in result.FailedTests)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("name", test.Name);
+            writer.WriteString("message", test.Message);
+            if (test.File is not null)
+            {
+                writer.WriteString("file", test.File);
+                writer.WriteNumber("line", test.Line);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+        writer.WriteString("log", result.Log);
+        writer.WriteStartArray("resultFiles");
+        foreach (string file in result.ResultFiles)
+        {
+            writer.WriteStringValue(file);
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteScenario(Utf8JsonWriter writer, ScenarioResult result)
+    {
         writer.WriteStartArray("builds");
         foreach (BuildResult build in result.Builds)
         {
@@ -177,7 +237,6 @@ internal static class TestReport
         }
 
         writer.WriteEndArray();
-        writer.WriteEndObject();
     }
 
     private static void WriteProcess(Utf8JsonWriter writer, ProcessResult process)

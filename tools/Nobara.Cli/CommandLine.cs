@@ -37,9 +37,11 @@ internal static class CommandLine
                                 Build the targets for development when out of date,
                                 start them with hot reload, and wait for them to end;
                                 the arguments after -- go to the game.
-          test [scenario...]    Run the scenarios of scenarios/, or those named (* matches
-                                any text): build their targets when out of date, start
-                                their processes, check their output and their measures.
+          test [scenario...]    Run the unit tests of the modules of the game, then the
+                                scenarios of scenarios/: build their targets when out of
+                                date, start their processes, check their output and their
+                                measures. With names (* matches any text), run these
+                                scenarios only.
 
         Options:
           -C, --directory <dir> Run in this folder instead of the current one.
@@ -47,11 +49,22 @@ internal static class CommandLine
                                 is out of date, without changing it.
           --development         build: a development build (debug, no ReadyToRun, no
                                 archive) whose executable accepts --hot-reload.
-          --without <name>      test: skip what needs this capability, such as gpu;
-                                repeat it, or separate names with commas.
-          --no-build            run, test: use the targets as they are, never build them.
-          --rebuild             run, test: build every target that is used once, even
-                                when it is up to date.
+          --game, --engine, --deps, --all
+                                test: run the unit tests of the modules of the game (the
+                                default), of the engine, of the other modules, or of all
+                                of them; they combine. The scenarios run with --game and
+                                --all.
+          --unit-tests          test: run the unit tests only.
+          --scenarios           test: run the scenarios only.
+          --filter <expression> test: run only the unit tests that match, and no scenario;
+                                the syntax is the one of dotnet test --filter.
+          --without <name>      test: skip what needs this capability, such as gpu, and
+                                the unit tests of this category; repeat it, or separate
+                                names with commas.
+          --no-build            run, test: use the targets and the unit tests as they are,
+                                never build them.
+          --rebuild             run, test: build every target and project of unit tests
+                                that is used once, even when it is up to date.
           --data <dir>          run: the data folder of the game, instead of
                                 out/run/<target>/.
           --nologo              run: do not show the logo.
@@ -78,6 +91,10 @@ internal static class CommandLine
         string? report = null;
         string? data = null;
         bool noLogo = false;
+        UnitTestScope scope = UnitTestScope.None;
+        bool unitTestsOnly = false;
+        bool scenariosOnly = false;
+        string? filter = null;
         var without = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var scenarios = new List<string>();
         var runTargets = new List<string>();
@@ -103,6 +120,32 @@ internal static class CommandLine
                     break;
                 case "--rebuild":
                     rebuild = true;
+                    break;
+                case "--game":
+                    scope |= UnitTestScope.Game;
+                    break;
+                case "--engine":
+                    scope |= UnitTestScope.Engine;
+                    break;
+                case "--deps":
+                    scope |= UnitTestScope.Dependencies;
+                    break;
+                case "--all":
+                    scope = UnitTestScope.All;
+                    break;
+                case "--unit-tests":
+                    unitTestsOnly = true;
+                    break;
+                case "--scenarios":
+                    scenariosOnly = true;
+                    break;
+                case "--filter":
+                    if (++i == args.Length || string.IsNullOrWhiteSpace(args[i]))
+                    {
+                        return UsageError(reporter, "--filter needs an expression.");
+                    }
+
+                    filter = args[i];
                     break;
                 case "--without" or "--report":
                     if (++i == args.Length)
@@ -183,6 +226,17 @@ internal static class CommandLine
             return UsageError(reporter, "--without and --report apply to 'test' only.");
         }
 
+        bool selectsUnitTests = scope != UnitTestScope.None || unitTestsOnly || filter is not null;
+        if (command != "test" && (selectsUnitTests || scenariosOnly))
+        {
+            return UsageError(reporter, "--game, --engine, --deps, --all, --unit-tests, --scenarios, and --filter apply to 'test' only.");
+        }
+
+        if (selectsUnitTests && (scenarios.Count > 0 || scenariosOnly))
+        {
+            return UsageError(reporter, $"{(scenariosOnly ? "--scenarios" : $"the scenario '{scenarios[0]}'")} selects scenarios only: it cannot be used with --game, --engine, --deps, --all, --unit-tests, or --filter.");
+        }
+
         if (command is not ("run" or "test") && (noBuild || rebuild))
         {
             return UsageError(reporter, "--no-build and --rebuild apply to 'run' and 'test' only.");
@@ -204,13 +258,24 @@ internal static class CommandLine
             return RunCommand.Run(directory, options, reporter);
         }
 
+        // A scope option replaces the default one; the scenarios belong to the game.
+        UnitTestScope selected = scope == UnitTestScope.None ? UnitTestScope.Game : scope;
+        var testOptions = new TestOptions
+        {
+            Without = without,
+            NoBuild = noBuild,
+            Rebuild = rebuild,
+            UnitTests = scenariosOnly || scenarios.Count > 0 ? UnitTestScope.None : selected,
+            Scenarios = !unitTestsOnly && filter is null && selected.HasFlag(UnitTestScope.Game),
+            Filter = filter,
+        };
         bool ok = command switch
         {
             "generate" => Generate(directory, check, reporter),
             "build" => Build(directory, target, development, reporter),
             "package" => Package(directory, target, reporter),
             "docs" => ModuleSheets.Update(directory, check, reporter),
-            "test" => TestCommand.Run(directory, scenarios, new TestOptions { Without = without, NoBuild = noBuild, Rebuild = rebuild }, report, reporter),
+            "test" => TestCommand.Run(directory, scenarios, testOptions, report, reporter),
             _ => UsageCommand(reporter, command),
         };
 

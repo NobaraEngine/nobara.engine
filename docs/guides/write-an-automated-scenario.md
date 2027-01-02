@@ -86,8 +86,10 @@ PASS ticks (1.2 s)
 1 passed, 0 failed, 0 skipped in 1.3 s. Report: C:\Games\Example\out\test\report.json
 ```
 
-`nobara test` without a name runs every scenario; its exit code is 0 only
-when none failed, which is what a CI job checks. The log of the server is in
+`nobara test` without a name runs the [unit
+tests](../reference/cli.md#unit-tests) of the modules of the game, then every
+scenario; `nobara test --scenarios` runs the scenarios only. Its exit code is 0
+only when nothing failed, which is what a CI job checks. The log of the server is in
 `out/test/ticks/server.log`, its data folder in `out/test/ticks/server/`,
 and every check, assertion, budget, and measure in `out/test/report.json`.
 
@@ -130,4 +132,5 @@ your choice:
 ```
 
 A CI runner without them runs `nobara test --without gpu,timing`: it skips
-the scenario and the budget, says so, and still reports the measure.
+the scenario and the budget, says so, and still reports the measure. The same
+option leaves out the unit tests of the categories `gpu` and `timing`.
