@@ -144,6 +144,23 @@ public sealed class EndToEndTests : IClassFixture<ReleaseBuild>
     }
 
     [Fact]
+    public void Runs_the_unit_tests_of_a_module_then_the_scenarios()
+    {
+        CliResult result = _build.Game.Run("test");
+
+        Assert.True(result.ExitCode == 0, result.ToString());
+        Assert.Contains("PASS Example.Ticker.Tests: 1 passed", result.Output, StringComparison.Ordinal);
+        Assert.Contains("PASS ticks", result.Output, StringComparison.Ordinal);
+
+        // The unit tests leave the built server up to date.
+        Assert.DoesNotContain("  build server", result.Output, StringComparison.Ordinal);
+
+        using JsonDocument report = JsonDocument.Parse(File.ReadAllText(_build.Game.Path_("out/test/report.json")));
+        Assert.Equal(["unit-tests", "scenario"], report.RootElement.GetProperty("results").EnumerateArray().Select(r => r.GetProperty("kind").GetString()));
+        Assert.Equal(2, report.RootElement.GetProperty("passed").GetInt32());
+    }
+
+    [Fact]
     public void Stops_cleanly_when_its_standard_input_closes_under_a_test_run()
     {
         string data = Path.Combine(Path.GetTempPath(), "nobara-cli-tests", "data-" + Guid.NewGuid().ToString("N"));
