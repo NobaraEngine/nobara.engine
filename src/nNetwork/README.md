@@ -2,7 +2,7 @@
 
 This page is the module sheet of nNetwork, the network module. It describes
 what the module provides to other modules and the rules it enforces. Terms
-are defined in [the glossary](../../docs/explanation/glossary.md).
+are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -121,7 +121,7 @@ nNetwork publishes two services in each context:
 
 | Service | Use |
 | --- | --- |
-| `INetwork` | Listen or connect, follow the connections, declare message types, subscribe handlers, and send messages. The guide [Send a message between client and server](../../docs/guides/send-a-message.md) shows it. |
+| `INetwork` | Listen or connect, follow the connections, declare message types, subscribe handlers, and send messages. The guide [Send a message between client and server](https://github.com/NobaraEngine/docs/blob/main/guides/send-a-message.md) shows it. |
 | `INetworkTransports` | Where a transport extension registers its transport. |
 
 `INetwork.Objects` (`INetworkObjects`) replicates objects outside the ECS by
@@ -139,9 +139,9 @@ The types used with them:
 | `NetworkTransport`, `ITransportEvents` | What a transport implements, and what it tells nNetwork. |
 | `NetworkChannel`, `NetworkChannels` | The channels and their guarantees. |
 | `NetworkConnection` | One connection, its state, its player, its refusal, and its counters. |
-| `NetworkOpening`, `NetworkOpeningState` | A request of a client to open the integrated server of its process to the network, and its answer; see [Opening to the network](#opening-to-the-network). The guide [Host a solo game](../../docs/guides/host-a-solo-game.md) shows it. |
+| `NetworkOpening`, `NetworkOpeningState` | A request of a client to open the integrated server of its process to the network, and its answer; see [Opening to the network](#opening-to-the-network). The guide [Host a solo game](https://github.com/NobaraEngine/docs/blob/main/guides/host-a-solo-game.md) shows it. |
 | `NetworkPlayer`, `PlayerIdentity`, `WorldEntry` | A player in the world, who they are, and where they entered. |
-| `IPlayerAuthenticator`, `AuthenticationResult`, `ICredentialsProvider` | The authentication module: checking credentials on the server, giving them on the client. The guide [Plug in an authentication module](../../docs/guides/plug-in-an-authentication-module.md) shows it. |
+| `IPlayerAuthenticator`, `AuthenticationResult`, `ICredentialsProvider` | The authentication module: checking credentials on the server, giving them on the client. The guide [Plug in an authentication module](https://github.com/NobaraEngine/docs/blob/main/guides/plug-in-an-authentication-module.md) shows it. |
 | `IServerIdentityVerifier`, `ServerIdentity` | Whether a client trusts the identity key of a server. |
 | `IPlayerEntryStep`, `PlayerEntryPreparation` | What a module prepares before a player enters the world; see [Entry steps](#entry-steps). |
 | `IWorldEntryProvider` | Where a player enters the world when no entry step knows it. |
@@ -150,7 +150,7 @@ The types used with them:
 | `ConnectionRefusal`, `RefusalReason` | Why the handshake refused a connection. |
 | `SessionTableRegistration`, `SessionTable` | A registered session index table, and the table agreed on a connection. |
 | `IPlayerEntities` (nNetwork.Entities) | Links the players of a server to their entities; see [Players and their entities](#players-and-their-entities). |
-| `INetworkEntities`, `NetworkEntitiesSettings` (nNetwork.Entities) | Replicates entities: marks components, replicates entities, adds visibility filters, and gives the measurements; and its configuration keys. See [Entity replication](#entity-replication); the guide [Replicate a component](../../docs/guides/replicate-a-component.md) shows it. |
+| `INetworkEntities`, `NetworkEntitiesSettings` (nNetwork.Entities) | Replicates entities: marks components, replicates entities, adds visibility filters, and gives the measurements; and its configuration keys. See [Entity replication](#entity-replication); the guide [Replicate a component](https://github.com/NobaraEngine/docs/blob/main/guides/replicate-a-component.md) shows it. |
 | `MarkedComponent`, `ComponentReplication`, `ReplicationMode`, `ReplicationAudience`, `IWireForm<T, TSelf>` (nNetwork.Entities) | A marked component, how it travels and to whom, and the form on the wire of a component that cannot be marked `[NetSerializable]` itself. |
 | `NetworkEntityId`, `ReplicatedEntity` (nNetwork.Entities) | The identifier of a replicated entity on the network, and the component that holds it on both sides. |
 | `VisibilityFilter`, `VisibilityFilterHandle` (nNetwork.Entities) | A filter that hides replicated entities from clients, and the handle that removes it. |
@@ -161,19 +161,19 @@ The types used with them:
 | `INetworkChunks.AddUpdates`, `ChunkUpdates`, `ChunkUpdateMessage`, `IChunkUpdateHandler`, `ChunkUpdateStatistics` (nNetwork.Voxel) | Modules send the changes of what they write in the chunks without a batch of blocks; see [Chunk updates](#chunk-updates). |
 | `INetworkChunks.TryGetRequestStatistics`, `BlockRequestStatistics` (nNetwork.Voxel) | What became of the block requests of the clients, on both sides; see [Block requests](#block-requests). |
 | `MemoryTransportModule`, `MemoryTransportSettings` (nNetwork.MemoryTransport) | The name of the memory transport, its conventional address, and its configuration keys; see [Transport in memory](#transport-in-memory). |
-| `INetworkInputs`, `InputType<T>` | The inputs of the players: their declaration, what a client submits at each tick, and what a server gives for the tick that runs; see [Inputs](#inputs). The guide [Declare the inputs of a player](../../docs/guides/declare-player-inputs.md) shows them. |
+| `INetworkInputs`, `InputType<T>` | The inputs of the players: their declaration, what a client submits at each tick, and what a server gives for the tick that runs; see [Inputs](#inputs). The guide [Declare the inputs of a player](https://github.com/NobaraEngine/docs/blob/main/guides/declare-player-inputs.md) shows them. |
 | `InputStatistics`, `ClientClockStatistics` | What a server measured about the inputs of a client, and what the clock of a client measured; see [Clock of a client](#clock-of-a-client). |
 | `INetworkEntities.LinkInputs`, `InputLink`, `IInputRules<T>` (nNetwork.Entities) | Carries the inputs in a component of the entity each player controls, with the rules a prediction replays; see [Inputs](#inputs). |
 | `INetworkEntities.HasInputRules`, `TryGetOwned`, `SetPredicted`, `ReplayInput` (nNetwork.Entities) | Tells whether the inputs are linked with rules, finds the entity the local player owns, keeps the replication from writing its transform, and applies the rules again to the input of a past tick, for the prediction of nPhysics; see [Prediction](#prediction). |
 | `MessageType<T>`, `MessageDirection`, `MessageRate` | A declared message type, which side sends it, and the rate a server accepts. |
 | `ByteMessageType`, `ByteMessageHandler` | A declared byte message type, whose payload is an opaque block of bytes of a bounded length, and its handler; see [Typed messages](#typed-messages). |
 | `MessageHandler<T>`, `ConnectionHandler`, `NetworkSubscription` | The handlers of messages and of connections, and the handle that removes them. |
-| `INetworkObjects`, `ReplicatedObjectType<TState, TChange>`, `ReplicatedObjectId` | Replicated objects: their types, declared on both sides, and the identifier a server gives each object; see [Replicated objects](#replicated-objects). The guide [Replicate an object outside the ECS](../../docs/guides/replicate-an-object-outside-the-ecs.md) shows them. |
+| `INetworkObjects`, `ReplicatedObjectType<TState, TChange>`, `ReplicatedObjectId` | Replicated objects: their types, declared on both sides, and the identifier a server gives each object; see [Replicated objects](#replicated-objects). The guide [Replicate an object outside the ECS](https://github.com/NobaraEngine/docs/blob/main/guides/replicate-an-object-outside-the-ecs.md) shows them. |
 | `ReplicatedObject<TState, TChange>`, `InitialStateWriter<TState, TChange>`, `InitialChanges<TChange>`, `ObjectSubscription` | An object on a server, the writer of its initial state, and the handle of a subscribed connection. |
 | `IReplicatedObjectReceiver<TState, TChange>` | What a client hears of the objects of a type: their state, their changes, their end, the settlements of its intents, and the end of each frame of the server. |
 | `ReplicatedByteObjectType`, `ReplicatedByteObject`, `ByteObjectIntentType`, `IReplicatedByteObjectReceiver`, `InitialByteStateWriter`, `ByteIntentHandler`, `IntentOutcome` | The byte form of the replicated objects and of their intents, for content whose size varies. |
 | `ObjectIntentType<T>`, `IntentHandler<T>` | A type of intent of clients on a type of object, and the handler that validates it on a server. |
-| `[NetSerializable]` | Marks a partial struct that the generator serializes. The guide [Make a type serializable](../../docs/guides/make-a-type-serializable.md) shows it. |
+| `[NetSerializable]` | Marks a partial struct that the generator serializes. The guide [Make a type serializable](https://github.com/NobaraEngine/docs/blob/main/guides/make-a-type-serializable.md) shows it. |
 | `[NetIgnore]`, `[NetBits]`, `[NetRange]`, `[NetVarInt]`, `[NetQuantize]` | Choose the encoding of a field: left off the wire, a number of bits, bounds, a variable-length integer, a quantization. |
 | `NetSerializer` | Calls the generated members: `Write`, `Read`, `HasChanges`, `WriteDelta`, `ReadDelta`, `MaxBitCount`, `MaxDeltaBitCount`. |
 | `INetSerializable<TSelf>` | The interface the generator implements. Generic code constrains a type parameter to it; it is never implemented by hand. |
@@ -980,7 +980,7 @@ entities (see [Entity replication](#entity-replication)).
 nNetwork.Entities also replicates entities of nEntity: a server sends the
 entities it chooses to the clients that see them, and each client keeps a copy
 of them in the entity world of their dimension. `INetworkEntities` gives it on
-both sides. The guide [Replicate a component](../../docs/guides/replicate-a-component.md)
+both sides. The guide [Replicate a component](https://github.com/NobaraEngine/docs/blob/main/guides/replicate-a-component.md)
 shows it.
 
 **What travels.** Modules mark the components that travel with
@@ -1544,7 +1544,7 @@ answer.
 `BotWander<TInput>` is a script of the engine: each bot heads for a point,
 the point of its index among the points given, or where it entered the world,
 then wanders at random within a radius. The distribution turns a horizontal
-direction into its input type. The guide [Write a bot script](../../docs/guides/write-a-bot-script.md)
+direction into its input type. The guide [Write a bot script](https://github.com/NobaraEngine/docs/blob/main/guides/write-a-bot-script.md)
 walks through it.
 
 `NetworkBot.Statistics` gives, for each bot:
@@ -1827,7 +1827,7 @@ None.
   `HasError` is set, the content of the buffer is not to be sent; `Send`
   throws `ArgumentException` for such a message.
 - Errors of the generator are compilation errors `NOB601` to `NOB606`, listed
-  in [the analyzer reference](../../docs/reference/analyzers.md#network-serialization).
+  in [the analyzer reference](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#network-serialization).
 
 ## Known limitations
 

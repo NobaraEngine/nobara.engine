@@ -3,7 +3,7 @@
 `Nobara.Sdk` is an MSBuild SDK that turns a project file and a `module.nobara`
 file into a Nobara module. This page covers what the SDK does, how to use it,
 and the properties it recognizes. The file format is described in
-[the `module.nobara` reference](../../docs/reference/formats/module-nobara.md).
+[the `module.nobara` reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/module-nobara.md).
 
 ## What it does
 
@@ -75,9 +75,9 @@ version range is not checked against the project. Identifiers are compared
 without case. `Project` is an absolute path, so write it from
 `$(MSBuildThisFileDirectory)`.
 
-[`nobara generate`](../../docs/reference/cli.md#nobara-generate) writes this
+[`nobara generate`](https://github.com/NobaraEngine/docs/blob/main/reference/cli.md#nobara-generate) writes this
 file, for a game, for this repository, and for a [module
-repository](../../docs/reference/formats/repository-nobara.md). `obj/` is not
+repository](https://github.com/NobaraEngine/docs/blob/main/reference/formats/repository-nobara.md). `obj/` is not
 tracked by Git, so each clone generates its own; in a module repository, the
 command also writes the map of the clones that the repository names. A project
 always reads the map of the clone that holds it, whichever solution builds it.
@@ -127,8 +127,8 @@ The SDK:
 - adds a reference to the core, and none of the references of the module;
 - attaches the [engine analyzers](#engine-analyzers), which refuse anything but
   structs, enums, and interfaces whose members are properties
-  ([NOB501](../../docs/reference/analyzers.md#nob501)), and a module entry
-  ([NOB502](../../docs/reference/analyzers.md#nob502));
+  ([NOB501](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#nob501)), and a module entry
+  ([NOB502](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#nob502));
 - refuses a reference to anything but the core and other contract assemblies
   (`NSDK007`), since the contract assembly is installed without its module;
 - adds a reference to the contract assembly to `Nobara.X` itself, so that the
@@ -142,8 +142,8 @@ changes neither its name nor its namespace. It has no `module.nobara`, no
 A module that declares an optional dependency uses the contract assembly of
 that dependency anywhere, outside isolation classes: the analyzer of optional
 dependencies only confines the assembly of the module itself (see
-[NOB401](../../docs/reference/analyzers.md#nob401)). At build time,
-[`nobara build`](../../docs/reference/cli.md#the-installed-game) installs a
+[NOB401](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#nob401)). At build time,
+[`nobara build`](https://github.com/NobaraEngine/docs/blob/main/reference/cli.md#the-installed-game) installs a
 contract assembly in `lib/`, with a hash in the distribution manifest, both
 when its module is installed and when only a module that depends on it is:
 the events stay usable when the module is absent, and simply never come.
@@ -193,7 +193,7 @@ The identifiers are separated by commas, since a semicolon starts a comment
 in the analyzer config file that carries the property.
 An analyzer compares an identifier with an assembly name without case. The
 engine analyzers use it to keep the types of an optional dependency inside
-isolation classes (see [NOB401](../../docs/reference/analyzers.md#nob401)).
+isolation classes (see [NOB401](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#nob401)).
 
 ## Engine analyzers
 
@@ -211,7 +211,7 @@ folder. The `NobaraAttachEngineAnalyzers` target, which runs through the
 | `.Build`, `.Generators`, `.Analyzers`, `.TypeGen` | No: these tools run at build time. |
 | `.Tests`, `.Benchmarks` | No |
 
-The diagnostics are listed in [the analyzer reference](../../docs/reference/analyzers.md).
+The diagnostics are listed in [the analyzer reference](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md).
 
 ## Source generators
 
@@ -232,7 +232,7 @@ dependency on `X` itself.
 ## Package metadata
 
 The SDK fills the NuGet package of a module from
-[`<About>`](../../docs/reference/formats/module-nobara.md#about), so that the
+[`<About>`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/module-nobara.md#about), so that the
 project file does not repeat it:
 
 | Element | Property | In the package |
@@ -277,7 +277,7 @@ module that has valid ones are embedded as `nobara/logo.png` and `nobara/banner.
 
 A schema may import a schema of a declared dependency, by its path in the
 `Schemas/` folder of that dependency; see [the schema options
-reference](../../docs/reference/formats/proto-options.md#schemas-of-a-dependency).
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/proto-options.md#schemas-of-a-dependency).
 The SDK gives `protoc` the `Schemas/` folder of every local module that the
 module depends on (`NobaraAddSchemaImports`).
 
@@ -292,8 +292,8 @@ names, the descriptor set, the referenced assemblies, the plugins, and the task.
 compiler parses again only the files that changed.
 
 The formats are described in [the `.nof`
-reference](../../docs/reference/formats/nof.md) and [the schema options
-reference](../../docs/reference/formats/proto-options.md).
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/nof.md) and [the schema options
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/proto-options.md).
 
 ## Extension points
 

@@ -2,7 +2,7 @@
 
 This page is the module sheet of nEvent, the event bus. It describes what the
 module provides to other modules and the rules it enforces. Terms are defined
-in [the glossary](../../docs/explanation/glossary.md).
+in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 

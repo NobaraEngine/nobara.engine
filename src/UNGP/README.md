@@ -3,8 +3,8 @@
 This page is the module sheet of UNGP, the Universal Nobara Graphics
 Pipeline. It describes what the module provides to other modules and the
 rules it follows. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md); the reasons for the design are
-in [the render pipelines](../../docs/explanation/render-pipelines.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md); the reasons for the design are
+in [the render pipelines](https://github.com/NobaraEngine/docs/blob/main/explanation/render-pipelines.md).
 
 ## Purpose
 

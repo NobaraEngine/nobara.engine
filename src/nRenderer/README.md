@@ -3,10 +3,10 @@
 This page is the module sheet of nRenderer, the module that organizes the
 rendering of a frame. It describes what the module provides to other modules
 and the rules it enforces. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md); the reasons for the design are
-in [the rendering layers](../../docs/explanation/rendering-layers.md) and [the
-frames of the renderer](../../docs/explanation/render-frames.md), and [GPU-driven chunk
-geometry](../../docs/explanation/chunk-geometry.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md); the reasons for the design are
+in [the rendering layers](https://github.com/NobaraEngine/docs/blob/main/explanation/rendering-layers.md) and [the
+frames of the renderer](https://github.com/NobaraEngine/docs/blob/main/explanation/render-frames.md), and [GPU-driven chunk
+geometry](https://github.com/NobaraEngine/docs/blob/main/explanation/chunk-geometry.md).
 
 ## Purpose
 
@@ -516,7 +516,7 @@ from the section to the camera has turned by `TransparentResortAngle` degrees
 `TransparentResortDistance` blocks (0.5 by default). The sections of a group
 are drawn from the farthest chunk to the nearest. Cut-out faces are not sorted.
 See [why planes and not
-distances](../../docs/explanation/chunk-geometry.md#sorted-transparency).
+distances](https://github.com/NobaraEngine/docs/blob/main/explanation/chunk-geometry.md#sorted-transparency).
 
 #### Drawing chunk geometry in a pipeline
 
@@ -588,7 +588,7 @@ the group.
 `#include <nobara/renderer/target.glsl>` gives a vertex shader the index of
 the vertex and of the instance under names that fit every graphics API,
 `nobara_VertexIndex` and `nobara_InstanceIndex`. See [the `Shader`
-reference](../../docs/reference/formats/shader.md#targets).
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/shader.md#targets).
 
 The tests of nRenderer compile every GLSL source of the modules of the
 engine, with the macros of each variant, for OpenGL and for Vulkan. They find
@@ -608,10 +608,10 @@ None.
 ## Resources
 
 The resource types `Shader`, `Material`, `Mesh`, and `Texture`, described
-in their references: [`Shader`](../../docs/reference/formats/shader.md),
-[`Material`](../../docs/reference/formats/material.md),
-[`Mesh`](../../docs/reference/formats/mesh.md), and
-[`Texture`](../../docs/reference/formats/texture.md). The plugin
+in their references: [`Shader`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/shader.md),
+[`Material`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/material.md),
+[`Mesh`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/mesh.md), and
+[`Texture`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/texture.md). The plugin
 `Nobara.Renderer.Build` compiles the GLSL sources of shaders to SPIR-V with
 shaderc, and checks what the schema cannot: the stages, variants, bindings,
 and parameters of a shader, the form of a material, the PNG files and the

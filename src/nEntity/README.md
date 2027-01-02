@@ -2,9 +2,9 @@
 
 This page is the module sheet of nEntity, the entity component system of the
 engine. It describes what the module provides to other modules and the rules
-it enforces. Terms are defined in [the glossary](../../docs/explanation/glossary.md), and
+it enforces. Terms are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md), and
 the reasons behind the worlds and systems in [entity
-worlds](../../docs/explanation/entity-worlds.md).
+worlds](https://github.com/NobaraEngine/docs/blob/main/explanation/entity-worlds.md).
 
 ## Purpose
 
@@ -327,7 +327,7 @@ world.ClearParent(rider);                                        // keeps its pl
 
 An `Entity` resource of a `.nof` file defines the components of an entity
 and their initial values; its format is in [the `Entity`
-reference](../../docs/reference/formats/entity.md). nEntity loads each
+reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/entity.md). nEntity loads each
 definition once per context, then creates entities from it without reading
 the resources again:
 
@@ -351,7 +351,7 @@ world.Instantiate(pig, herd);                                                 //
   allocates nothing.
 - A component not found is an error, unless it is optional and the module its
   name starts with is declared by the distribution but not active. The table
-  of cases is in [the `Entity` reference](../../docs/reference/formats/entity.md#optional-components).
+  of cases is in [the `Entity` reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/entity.md#optional-components).
 - Entities created from a definition are ordinary entities: a later change of
   the definition does not reach them. The world remembers which definition
   each one comes from (`EntityWorld.TryGetDefinition`), so that a save can
@@ -449,7 +449,7 @@ None.
 ## Resources
 
 nEntity defines the resource type `Entity` (prefix `entity`), described in
-[the `Entity` reference](../../docs/reference/formats/entity.md). Its plugin,
+[the `Entity` reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/entity.md). Its plugin,
 `Nobara.Entity.Build`, checks it when a module that depends on
 `nobara.entity` is built.
 

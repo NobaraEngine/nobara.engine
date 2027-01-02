@@ -11,7 +11,7 @@ ships it.
 
 ## Using it
 
-Launch a target with [`nobara run`](../../docs/reference/cli.md#nobara-run-target),
+Launch a target with [`nobara run`](https://github.com/NobaraEngine/docs/blob/main/reference/cli.md#nobara-run-target),
 which builds it for development when needed and turns hot reload on:
 
 ```sh

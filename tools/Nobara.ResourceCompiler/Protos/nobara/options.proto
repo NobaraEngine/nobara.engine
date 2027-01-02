@@ -4,7 +4,8 @@
 
 // Custom options that a resource type schema uses to declare its resource
 // types and the constraints of its fields. The resource compiler reads them;
-// the reference is docs/reference/formats/proto-options.md.
+// the reference is
+// https://github.com/NobaraEngine/docs/blob/main/reference/formats/proto-options.md.
 syntax = "proto3";
 
 package nobara;

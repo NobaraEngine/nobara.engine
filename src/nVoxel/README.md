@@ -2,7 +2,7 @@
 
 nVoxel stores voxel worlds in dimensions, ECS-backed grids, resident 32³ chunks, compact palettes, and extensible block metadata. Its client extension nVoxel.Renderer meshes the chunks into the chunk geometry of [nRenderer](../nRenderer/README.md).
 
-The reasons for the design of the meshing are in [the meshing of chunks](../../docs/explanation/chunk-meshing.md).
+The reasons for the design of the meshing are in [the meshing of chunks](https://github.com/NobaraEngine/docs/blob/main/explanation/chunk-meshing.md).
 
 ## Purpose
 
@@ -227,7 +227,7 @@ module that writes the values of cells itself.
 
 With `KeepUnknown`, the `IChunkStateMap` may also give another state for one
 that the context lacks, such as the
-[placeholder block](../../docs/explanation/glossary.md#placeholder-block), and
+[placeholder block](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-block), and
 the number of the original one (`GetOriginal`), whose identifier
 `IOriginalStates` holds. The chunk keeps that number with the cell, 16 bits per
 cell in the chunks that have any, and `Write` asks the map for its written value
@@ -504,9 +504,9 @@ remesh is waited for if needed. Light that spreads over more ticks, within
 the budget of nLighting, reaches the image as its chunks are remeshed.
 
 A module that draws a layer of the chunks registers a [layer
-mesher](../../docs/explanation/glossary.md#layer-mesher) at the same time, with
+mesher](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#layer-mesher) at the same time, with
 `RegisterLayerMesher`: see [Draw a layer of the
-chunks](../../docs/guides/draw-a-layer-of-the-chunks.md). It runs for the chunks where one
+chunks](https://github.com/NobaraEngine/docs/blob/main/guides/draw-a-layer-of-the-chunks.md). It runs for the chunks where one
 of its channels holds something, those of air included, and
 `LayerMesherRegistration.MarkChanged` meshes a chunk again when the layer changed.
 
@@ -533,7 +533,7 @@ sections leave the chunk geometry at the next frame. Its world state counter,
 A module that puts geometry in the chunks asks for its colors with
 `IVoxelMeshing.RegisterTints`, and one module may give blocks a tint by position,
 with `RegisterBlockTints`. Both register while modules initialize. nVoxel.Renderer
-fills the [palette of tints](../../docs/explanation/glossary.md#palette-of-tints)
+fills the [palette of tints](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#palette-of-tints)
 when it starts, with the `RenderTint` of the blocks first, then with what each module
 asks for, by the identifier of the module; equal colors share an index. A palette
 that needs more than 127 colors besides white stops the start, and the message names
@@ -548,7 +548,7 @@ client connected to a server shows its action ahead: the sound plays at once,
 and once, since the change the server sends for the same block shows nothing
 new. It subscribes only for the types of blocks that have a sound in at least
 one state: a batch without such a block costs nothing. The guide
-[Give sounds to a block](../../docs/guides/give-sounds-to-a-block.md) walks
+[Give sounds to a block](https://github.com/NobaraEngine/docs/blob/main/guides/give-sounds-to-a-block.md) walks
 through it.
 
 With nPhysics, nVoxel.Sound also observes the end of each physics step

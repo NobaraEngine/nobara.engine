@@ -2,36 +2,36 @@
 
 This page is the module sheet of nPhysics, the physics module. It describes
 what it provides to other modules and the rules it enforces. Terms are
-defined in [the glossary](../../docs/explanation/glossary.md).
+defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
-nPhysics simulates the [bodies](../../docs/explanation/glossary.md#body) of a
+nPhysics simulates the [bodies](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#body) of a
 context behind a neutral API, on a physics
-[backend](../../docs/explanation/glossary.md#backend) that an extension
+[backend](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#backend) that an extension
 registers, and is the only module that writes the position of a simulated
-entity or grid: the [movement authority](../../docs/explanation/glossary.md#movement-authority).
+entity or grid: the [movement authority](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#movement-authority).
 
 A body is an entity of nEntity that carries the components of nPhysics. Other
 modules create shapes, make entities bodies, join bodies with joints, and
 move them through commands: forces, impulses, velocities, kinematic targets,
 and teleports. nPhysics simulates each
-[physics region](../../docs/explanation/glossary.md#physics-region), an island
-of active chunks, in a [physics world](../../docs/explanation/glossary.md#physics-world)
+[physics region](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#physics-region), an island
+of active chunks, in a [physics world](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#physics-world)
 of its own: it applies the commands before each step, moves the bodies to the
 world of their region, steps every world, then writes the transforms of the
 bodies that moved, grids included. Bodies collide with the voxels of every
 grid, read where nVoxel keeps them, with no geometry to rebuild. Its
-[character controller](../../docs/explanation/glossary.md#character-controller)
+[character controller](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#character-controller)
 moves characters, players and mobs alike, after the
-[movement intent](../../docs/explanation/glossary.md#movement-intent) that a
+[movement intent](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#movement-intent) that a
 game writes for them, and carries them on their
-[support grid](../../docs/explanation/glossary.md#support-grid). Its
-[queries](../../docs/explanation/glossary.md#physics-query) meet the voxels of
+[support grid](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#support-grid). Its
+[queries](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#physics-query) meet the voxels of
 every grid and the bodies of every region as one world, and the bodies that
-ask for them get [contact events](../../docs/explanation/glossary.md#contact-event)
+ask for them get [contact events](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#contact-event)
 at the end of each step. The layers and the
-authority are described in [the physics of nPhysics](../../docs/explanation/physics.md).
+authority are described in [the physics of nPhysics](https://github.com/NobaraEngine/docs/blob/main/explanation/physics.md).
 
 ## Status
 
@@ -199,7 +199,7 @@ holds convex shapes: spheres, capsules, boxes, cylinders, and convex hulls.
 backend reads the `ShapeDescription` of a shape the first time a body of a
 world uses it.
 
-The [voxel shape](../../docs/explanation/glossary.md#voxel-shape) of a grid,
+The [voxel shape](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#voxel-shape) of a grid,
 from `CreateVoxels`, is the shape of the body of that grid:
 
 ```csharp
@@ -424,7 +424,7 @@ the same character controller as the server, and corrects it from the
 states the server sends. The prediction follows the entity the server binds
 to the player, once the game gives its rules to `INetworkEntities.LinkInputs`
 (`INetworkEntities.HasInputRules`; see [Make a player controller
-predictable](../../docs/guides/make-a-player-controller-predictable.md)).
+predictable](https://github.com/NobaraEngine/docs/blob/main/guides/make-a-player-controller-predictable.md)).
 Without rules, the client cannot move the entity as the server does: the
 server sends no state, and the client shows the entity as the snapshots
 place it.
@@ -554,7 +554,7 @@ recenters. The regions and their worlds belong to the world session. In
 development mode, nPhysics registers the world state counters `bodies`,
 `joints`, `regions`, `physics worlds`, `ghosts`, `voxel chunks`, and
 `characters`. The
-values are described in [the physics of nPhysics](../../docs/explanation/physics.md#regions-at-local-origins).
+values are described in [the physics of nPhysics](https://github.com/NobaraEngine/docs/blob/main/explanation/physics.md#regions-at-local-origins).
 
 ### Voxels
 
@@ -608,7 +608,7 @@ A character is an entity that the character controller moves: an upright
 box, at the feet of the entity, that follows its `MovementIntent`. The
 controller is part of nPhysics, needs no backend, and runs the same code on
 both sides; it reads no input and knows no walking speed. The guide
-[Make a character walk](../../docs/guides/make-a-character-walk.md) shows
+[Make a character walk](https://github.com/NobaraEngine/docs/blob/main/guides/make-a-character-walk.md) shows
 where the player controller of a game plugs in.
 
 ```csharp
@@ -739,7 +739,7 @@ In both modes, `CharacterState` tells after each step the share of the height
 of the box that is in the medium (`Immersion`), whether the point at
 `CharacterBody.HeadHeight` is (`IsHeadImmersed`), and its density
 (`MediumDensity`). nPhysics has no rule for swimming nor for drowning: the
-guide [React to the immersion of a character](../../docs/guides/react-to-the-immersion-of-a-character.md)
+guide [React to the immersion of a character](https://github.com/NobaraEngine/docs/blob/main/guides/react-to-the-immersion-of-a-character.md)
 writes some. A step takes the forces from the medium where the step before
 ended. These values are 0 until the first step of a character.
 
@@ -781,7 +781,7 @@ if (physics.RayCast(DimensionId.Default, eye, look, 5, out PhysicsHit hit, new Q
 }
 ```
 
-The guide [Query the physics](../../docs/guides/query-the-physics.md) goes
+The guide [Query the physics](https://github.com/NobaraEngine/docs/blob/main/guides/query-the-physics.md) goes
 through each kind of query.
 
 - **Kinds.** `RayCast` gives the closest hit along a ray, `RayCastAll` the
@@ -893,7 +893,7 @@ observer.
 A module that knows what fills the world, such as a fluid module, registers
 an `IMediumProvider` with `AddMediumProvider`. nPhysics then lifts, slows,
 and carries the dynamic bodies and the characters that are in the
-[medium](../../docs/explanation/glossary.md#medium). Without a provider, it
+[medium](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#medium). Without a provider, it
 does none of this work; out of every medium, a character moves as if there
 were no provider, to the bit.
 

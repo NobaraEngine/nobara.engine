@@ -2,13 +2,13 @@
 
 This page is the module sheet of Motion, the module that makes grids move.
 It describes what it provides to other modules and the rules it enforces.
-Terms are defined in [the glossary](../../docs/explanation/glossary.md).
+Terms are defined in [the glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
-Motion makes [grids](../../docs/explanation/glossary.md#grid) physical
-bodies: a [grid body](../../docs/explanation/glossary.md#grid-body) is a body
-of nPhysics whose mass, [center of mass](../../docs/explanation/glossary.md#center-of-mass),
+Motion makes [grids](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#grid) physical
+bodies: a [grid body](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#grid-body) is a body
+of nPhysics whose mass, [center of mass](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#center-of-mass),
 and inertia come from its blocks and follow them as they are placed and
 broken. A grid body is dynamic, moved by gravity, forces, and collisions, or
 kinematic, moved along the velocities or the targets a module gives it, and
@@ -17,12 +17,12 @@ nPhysics, which alone writes the transform of a grid; it is the API through
 which modules move grids: a ship, a lift, a piston. It links grids to each
 other, or to the terrain, by hinges, sliders, and fixed joints with motors,
 and lets the game decide what happens when a kinematic grid crushes a
-character. In a [medium](../../docs/explanation/glossary.md#medium) such as
+character. In a [medium](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#medium) such as
 water, its solid blocks lift it. A grid that no module gives to Motion stays still. How a grid body
 fits with nPhysics is described in
-[Grids that move](../../docs/explanation/moving-grids.md); the guide
-[Move a grid](../../docs/guides/move-a-grid.md) moves an airship and a lift,
-and the guide [Link two grids](../../docs/guides/link-two-grids.md) turns the
+[Grids that move](https://github.com/NobaraEngine/docs/blob/main/explanation/moving-grids.md); the guide
+[Move a grid](https://github.com/NobaraEngine/docs/blob/main/guides/move-a-grid.md) moves an airship and a lift,
+and the guide [Link two grids](https://github.com/NobaraEngine/docs/blob/main/guides/link-two-grids.md) turns the
 sails of a windmill and slides a gate.
 
 ## Status
@@ -103,7 +103,7 @@ GridMotionState state = motion.GetState(airship);            // mass, center of 
   on the new one: the transform of the grid does not jump, and a dynamic grid
   goes on with the velocity that its new center had.
 - A grid of `SmallGridBlocks` blocks or fewer is a
-  [small grid](../../docs/explanation/glossary.md#small-grid): its shape is a
+  [small grid](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#small-grid): its shape is a
   compound of the collision boxes of its blocks, built again at each change.
   Boxes whose union is a box are merged first: a grid of two blocks is one
   box. The faces between its blocks would otherwise add contacts on the
@@ -112,7 +112,7 @@ GridMotionState state = motion.GetState(airship);            // mass, center of 
   It stops being one past twice that number, and becomes one again at that
   number or fewer, so that a grid on the threshold does not switch at each
   block. A larger grid has the
-  [voxel shape](../../docs/explanation/glossary.md#voxel-shape) of nPhysics.
+  [voxel shape](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#voxel-shape) of nPhysics.
 - Bodies collide with a grid body, and characters stand on it, through the
   voxels of the grid, as with any grid: nothing is particular to Motion. A
   grid body collides with the terrain and with other grids through its
@@ -159,7 +159,7 @@ Motion starts:
 ### Buoyancy
 
 A dynamic grid floats, sinks, leans, and drifts in the
-[medium](../../docs/explanation/glossary.md#medium) that a module describes
+[medium](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#medium) that a module describes
 to nPhysics, such as the fluids of the terrain with nFluid. There is nothing
 to call. A kinematic or frozen grid feels no medium.
 
@@ -193,10 +193,10 @@ to call. A kinematic or frozen grid feels no medium.
 A dynamic grid body collides with the terrain, with the grids that are not
 bodies, and with the other grid bodies; a kinematic one pushes the dynamic
 grids it meets. How it works is explained in
-[Grids that move](../../docs/explanation/moving-grids.md#grids-against-voxels).
+[Grids that move](https://github.com/NobaraEngine/docs/blob/main/explanation/moving-grids.md#grids-against-voxels).
 
 - **Surface cells.** Motion keeps the
-  [surface cells](../../docs/explanation/glossary.md#surface-cell) of each
+  [surface cells](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#surface-cell) of each
   grid: the blocks that collide and have a neighbor that does not fill its
   cell (air, a block without collision, a slab, or a chunk not in memory). A
   placed or broken block updates its cell and its six neighbors; a chunk that
@@ -216,7 +216,7 @@ grids it meets. How it works is explained in
 - **Impacts.** A grid body reports its contacts with an impact speed of
   `ImpactSpeed`: the impacts of the grid are in `PhysicsStepEnd.Impacts` of
   nPhysics, with the block hit and the speed.
-- A [small grid](../../docs/explanation/glossary.md#small-grid) collides with
+- A [small grid](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#small-grid) collides with
   the voxels as a compound, through the voxel layer of nPhysics: neither
   mode, nor budget.
 

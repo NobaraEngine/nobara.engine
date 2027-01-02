@@ -6,8 +6,8 @@ the manifests of a distribution, and loads the plugins that resource types
 need. The [MSBuild task](../Nobara.ResourceCompiler.MSBuild/README.md) is a
 facade over it; tools can call it directly, for example to compile one file
 again while the engine runs. The formats are described in
-[the `.nof` reference](../../docs/reference/formats/nof.md) and
-[the schema options reference](../../docs/reference/formats/proto-options.md).
+[the `.nof` reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/nof.md) and
+[the schema options reference](https://github.com/NobaraEngine/docs/blob/main/reference/formats/proto-options.md).
 
 ## What it compiles
 
@@ -38,7 +38,7 @@ The compiled formats are protobuf messages declared in
 These files are the single definition of the formats. A reader that must not
 depend on build tools generates its own classes from the same files.
 `Protos/nobara/options.proto` declares the [schema
-options](../../docs/reference/formats/proto-options.md).
+options](https://github.com/NobaraEngine/docs/blob/main/reference/formats/proto-options.md).
 
 ## Compiling resources
 
@@ -165,7 +165,7 @@ where NuGet copies it. The plugin loads it with
 
 `ModuleManifestReader`, `ProjectManifestReader`, `EngineManifestReader`, and
 `BuildManifestReader` read and validate the four files of a game;
-`RepositoryManifestReader` reads the [`repository.nobara`](../../docs/reference/formats/repository-nobara.md)
+`RepositoryManifestReader` reads the [`repository.nobara`](https://github.com/NobaraEngine/docs/blob/main/reference/formats/repository-nobara.md)
 file of a module repository. `ManifestCompiler` compiles a module manifest and a distribution manifest. The module manifest
 reader is also compiled into `Nobara.Sdk`, so the format has one definition.
 `AboutImages` reads the logo and the banner of a module and checks them.

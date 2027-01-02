@@ -3,7 +3,7 @@
 This page is the module sheet of nDebug, the module of the debug user
 interface. It describes what the module provides to other modules and the
 rules it enforces. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
@@ -172,7 +172,7 @@ internal sealed class CropsDebug : IDisposable
 Without nDebug in the distribution, the module loads and runs: `CropsDebug`
 and `Content` are never loaded, so neither are the assemblies of nDebug and
 of Dear ImGui.
-The [engine analyzers](../../docs/reference/analyzers.md#optional-dependency-rules)
+The [engine analyzers](https://github.com/NobaraEngine/docs/blob/main/reference/analyzers.md#optional-dependency-rules)
 check the isolation class.
 
 ### Tools and screens
@@ -186,7 +186,7 @@ The action `inputaction:nobara.debug.toggle`, on F1 by default, opens and
 closes the tools when they are available; the player may bind it to another
 key like any action. `IDebugUi.IsOpen` does the same in code. The tools are
 available when `debug.tools` is `always`, or `development` and the engine
-runs in [development mode](../../docs/explanation/glossary.md#development-mode).
+runs in [development mode](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#development-mode).
 Screens show in every build: a menu of the game registers a screen when its
 state enters and disposes it when the state exits.
 

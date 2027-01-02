@@ -4,8 +4,9 @@
 
 // The messages of nStorage in a save: a stack of items, the components that
 // nStorage registers, the counter of unique identities of a world, and the
-// inventories. See docs/reference/formats/item-stack.md and
-// docs/reference/formats/inventory-record.md.
+// inventories. See
+// https://github.com/NobaraEngine/docs/blob/main/reference/formats/item-stack.md and
+// https://github.com/NobaraEngine/docs/blob/main/reference/formats/inventory-record.md.
 syntax = "proto3";
 
 package nobara.storage;

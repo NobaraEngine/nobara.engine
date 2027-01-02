@@ -3,8 +3,8 @@
 This page is the module sheet of nGraphics, the rendering hardware interface,
 and of its backend extension nGraphics.OpenGL. It describes what they provide
 to other modules and the rules they enforce. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md); the reasons for the design are
-in [the rendering layers](../../docs/explanation/rendering-layers.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md); the reasons for the design are
+in [the rendering layers](https://github.com/NobaraEngine/docs/blob/main/explanation/rendering-layers.md).
 
 ## Purpose
 

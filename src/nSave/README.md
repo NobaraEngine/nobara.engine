@@ -3,46 +3,46 @@
 This page is the module sheet of nSave, the save module, and of its backend
 extension nSave.Disk. It describes what they provide to other modules and
 the rules they enforce. Terms are defined in [the
-glossary](../../docs/explanation/glossary.md).
+glossary](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md).
 
 ## Purpose
 
 nSave keeps the worlds of a server. It defines the
-[storage contract](../../docs/explanation/glossary.md#storage-contract): a
-world holds [blobs](../../docs/explanation/glossary.md#blob) under keys, and a
-[storage batch](../../docs/explanation/glossary.md#storage-batch) of writes
+[storage contract](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#storage-contract): a
+world holds [blobs](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#blob) under keys, and a
+[storage batch](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#storage-batch) of writes
 and deletions becomes committed at once. The contract knows nothing of the
 game, and nothing of files: a storage
-[backend](../../docs/explanation/glossary.md#backend) keeps the blobs on its
+[backend](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#backend) keeps the blobs on its
 medium. nSave keeps the registry of backends, chooses one when it starts, and
 compresses blobs with zstd before any backend sees them.
 
 nSave.Disk is the backend for the file system, on Windows, Linux, and
 dedicated servers. It keeps each world in a folder, and each group of keys in
-a [container](../../docs/explanation/glossary.md#container) file, whose
-layout is specified in [the container format](../../docs/reference/formats/save-container.md).
+a [container](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#container) file, whose
+layout is specified in [the container format](https://github.com/NobaraEngine/docs/blob/main/reference/formats/save-container.md).
 
 nSave defines what a world holds for the game: the
-[records](../../docs/reference/formats/save-records.md) of worlds,
+[records](https://github.com/NobaraEngine/docs/blob/main/reference/formats/save-records.md) of worlds,
 dimensions, chunks, entities, and players, and the keys under which they are
 stored. A save never holds a runtime index: block states are stored by
 their stable identifier, and entities by their
-[persistent id](../../docs/explanation/glossary.md#persistent-id). Modules
+[persistent id](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#persistent-id). Modules
 choose what is saved by marking
-[persistent components](../../docs/explanation/glossary.md#persistent-component).
+[persistent components](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#persistent-component).
 What a module absent from the context wrote is kept and written again
 unchanged, its blocks included: a
-[placeholder](../../docs/explanation/glossary.md#placeholder-block) stands for
+[placeholder](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-block) stands for
 each until the module is back.
 
 nSave opens the world of a [world
-session](../../docs/explanation/glossary.md#world-session) and commits
-[save points](../../docs/explanation/glossary.md#save-point) of it when the
+session](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#world-session) and commits
+[save points](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#save-point) of it when the
 game asks: each is the world at one tick, written while the game goes on. The
 chunks, their entities, the [grids](#grids) that move, and the players
 [load](#loading) from the world as the
 game needs them, and leave memory through the
-[save cache](../../docs/explanation/glossary.md#save-cache).
+[save cache](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#save-cache).
 
 ## Status
 
@@ -181,7 +181,7 @@ the value of a component or a section, is nested as bytes. `SaveKeys` places
 each record:
 
 - the metadata of the world under `world`, slot `world`, with its
-  [UUID](../../docs/explanation/glossary.md#world-uuid), the modules that
+  [UUID](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#world-uuid), the modules that
   saved it, its game time, and the next persistent id;
 - each dimension under `dimensions/<number>`;
 - the chunks of the terrain of a dimension in regions of 8 × 8 × 8 chunks,
@@ -190,7 +190,7 @@ each record:
   columns, indexed groups of 64 slots;
 - the record of each other grid in a slot `grid/<id>` of the group of its
   dimension, and its chunks in the [grid
-  pack](../../docs/explanation/glossary.md#grid-pack) of the dimension, or in
+  pack](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#grid-pack) of the dimension, or in
   regions of its own;
 - each player under `players/<uuid>`;
 - each section of a module that is neither in a chunk nor with a grid in a slot
@@ -201,7 +201,7 @@ A chunk record holds the chunk as nVoxel serializes it, the stable
 identifier of each block state its palette uses, the sections of modules, and
 its persistent entities. Read in a context whose
 blocks were registered in another order, each state finds its new index.
-The layout is in [the save records](../../docs/reference/formats/save-records.md).
+The layout is in [the save records](https://github.com/NobaraEngine/docs/blob/main/reference/formats/save-records.md).
 
 ### Persistent components
 
@@ -214,7 +214,7 @@ it holds a component marked with `MakesEntityPersistent`; the others are
 never saved. nSave marks the world transform of nEntity itself, without
 `MakesEntityPersistent`: it is saved with persistent entities, and does not
 make a particle persistent. Marking tracks the writes to the component. The
-guide [Make a component persistent](../../docs/guides/make-a-component-persistent.md)
+guide [Make a component persistent](https://github.com/NobaraEngine/docs/blob/main/guides/make-a-component-persistent.md)
 walks through it.
 
 An entity record holds the persistent id of the entity, the entity
@@ -246,7 +246,7 @@ and persistent ids; no component carries it.
 
 ### Lazy references
 
-A [lazy reference](../../docs/explanation/glossary.md#lazy-reference)
+A [lazy reference](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#lazy-reference)
 (`EntityReference`) is a persistent id that a component of the server holds, so
 that it survives a target that is not in memory. `IEntityReferences` makes one
 (`Of`), and finds its entity (`Resolve`): the answer is `Loaded`, `NotLoaded`,
@@ -260,13 +260,13 @@ The parent link of a persistent entity is saved with it. While the parent or the
 child is not in memory, the other one is detached and waits; once both are, the
 child is attached again at the same place, unless the game attached it to
 something else. The guide [Reference a saved
-entity](../../docs/guides/reference-a-saved-entity.md) walks through both.
+entity](https://github.com/NobaraEngine/docs/blob/main/guides/reference-a-saved-entity.md) walks through both.
 
 ### Absent modules
 
 A world read in a context that lacks a module that saved it keeps what that
 module wrote, as an
-[orphan section](../../docs/explanation/glossary.md#orphan-section), and
+[orphan section](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#orphan-section), and
 writes it again byte for byte: a component stays with its entity, which
 stays persistent; a section stays in its slot or its chunk; a dense channel
 or block data of nVoxel stays in its chunk, read with `KeepUnknown`. A block
@@ -274,7 +274,7 @@ replaced resets the cell of such a channel to the default value it was
 written with and drops such block data of the cell.
 
 A block whose module is absent is shown as the
-[placeholder block](../../docs/explanation/glossary.md#placeholder-block), and
+[placeholder block](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#placeholder-block), and
 a state that its block no longer has as the closest state: the properties that
 still exist keep their value, the others take their default. A cell of a
 multi-block whose part or orientation is lost is shown as the placeholder. The
@@ -284,7 +284,7 @@ them again. Breaking or replacing the block, or changing its state, ends that:
 the save then holds what the game put there. The log warns once of each block
 met, as chunks and grids load, with the number of cells, and gives the totals
 when the world closes. The guide [Remove a module from an existing
-world](../../docs/guides/remove-a-module-from-a-world.md) tells what to expect.
+world](https://github.com/NobaraEngine/docs/blob/main/guides/remove-a-module-from-a-world.md) tells what to expect.
 
 ### Worlds
 
@@ -327,7 +327,7 @@ for the last point of a dedicated server, below, and for the point that keeps th
 [first generator](#generated-chunks) of a dimension. A point has three steps:
 
 1. **Capture.** Before the next tick, on the loop thread, the simulation
-   [freezes](../../docs/explanation/glossary.md#freeze) while what changed
+   [freezes](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#freeze) while what changed
    since the last point is copied. Workers share the copy of chunks and
    entities, and the loop thread waits for them.
 2. **Encoding.** The game goes on while background jobs build the records and
@@ -402,7 +402,7 @@ of the generator, and the metadata stay as they are.
 ### Loading
 
 While a world is open, nSave is the first
-[chunk provider](../../docs/explanation/glossary.md#chunk-provider) of its
+[chunk provider](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#chunk-provider) of its
 terrains, with the priority 1,000,000; a generator keeps the default, 0. A
 background job reads the chunk from the save cache, then from the committed
 data, and decompresses it. Three outcomes:
@@ -454,7 +454,7 @@ adds the data of a module to the record of each grid: Motion saves [the motion o
 the bodies](../Motion/README.md#saved-motion) that way.
 
 **Storage.** The records of the grids of a dimension are its
-[grid index](../../docs/explanation/glossary.md#grid-index), read when the world
+[grid index](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#grid-index), read when the world
 opens. Each tells where the grid is, the chunks of the terrain it covers, and
 where its own chunks are:
 
@@ -508,7 +508,7 @@ in the session itself stay in memory until it destroys them.
 
 ### Save participants
 
-A [save participant](../../docs/explanation/glossary.md#save-participant) saves
+A [save participant](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#save-participant) saves
 data of a module for a kind of domain: the world, each dimension, or each
 player. A module registers it with `ISaveParticipants.Add` while it
 initializes, with a name and a version, and calls `MarkChanged` on the handle
@@ -529,7 +529,7 @@ for it; a domain without a section yet is captured at the first point. A
 participant that throws in `Capture` or `Serialize` is charged to its module
 once the point ended: the save keeps its previous section, and the next point
 asks it again. The guide [Write a save
-participant](../../docs/guides/write-a-save-participant.md) walks through it.
+participant](https://github.com/NobaraEngine/docs/blob/main/guides/write-a-save-participant.md) walks through it.
 
 ### Chunk contributors
 
@@ -553,7 +553,7 @@ again without a call.
 
 ### Identity of the world
 
-The [UUID](../../docs/explanation/glossary.md#world-uuid) of a world is part
+The [UUID](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#world-uuid) of a world is part
 of its metadata. nNetwork sends clients the UUID that a module gives to
 `INetworkPlayers.SetWorldId`, without depending on nSave: nSave depends on
 nNetwork optionally, gives it the UUID of the world when the world opens, and
@@ -574,14 +574,14 @@ is published. Segments written but never published are free again when the
 file is opened. Every blob and directory carries a CRC-32C: a truncated or
 damaged file is refused with a named reason, never read wrong. A container
 grows by blocks of 16 segments and never shrinks. The layout is in [the
-container format](../../docs/reference/formats/save-container.md).
+container format](https://github.com/NobaraEngine/docs/blob/main/reference/formats/save-container.md).
 
 The largest blob is 64 MiB. The room left is the free space of the drive.
 
 #### Atomicity
 
 A commit that changes several containers, or creates one, goes through the
-[journal](../../docs/explanation/glossary.md#journal) of the world,
+[journal](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#journal) of the world,
 `journal.nbj`, in four steps:
 
 1. each container has its new blobs and its new directory written, then
@@ -597,7 +597,7 @@ ignores a torn one: after a crash at any instant, the world is the one of
 the last committed batch, never a mix. A commit that changes one existing
 container needs no journal, since a container publishes atomically by
 itself. The layout of the journal is in [the journal
-format](../../docs/reference/formats/save-journal.md).
+format](https://github.com/NobaraEngine/docs/blob/main/reference/formats/save-journal.md).
 
 A new container is created under a temporary name, `.nbw.tmp` or
 `.nbr.tmp`, and takes its final name in the commit that first publishes it:
@@ -612,7 +612,7 @@ opened again, which completes the commit.
 
 #### Session lock
 
-A world holds its [session lock](../../docs/explanation/glossary.md#session-lock),
+A world holds its [session lock](https://github.com/NobaraEngine/docs/blob/main/explanation/glossary.md#session-lock),
 the file `session.lock` open without sharing, for as long as it is open.
 Opening the world again, in this process or another one, fails with
 `WorldLocked`, and so does deleting it. The system releases the lock when the
