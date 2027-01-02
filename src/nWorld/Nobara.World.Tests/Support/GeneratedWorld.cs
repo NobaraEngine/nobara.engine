@@ -36,13 +36,13 @@ internal sealed class GeneratedWorld : IDisposable
             Generation = context.Resolve<IWorldGeneration>();
             Generation.SubscribeSettingsChanged(context, Changes.Add);
             if (WorldSeed is { } seed) Generation.SetWorldSeed(seed);
-            if (HasGenerator) _ = Generation.SetGenerator(context, DimensionId.Default, context.Resolve<IGeneratorRegistry>().Get(GeneratorId), Options);
+            if (HasGenerator) _ = Generation.SetGenerator(context, DimensionId.Default, context.Resolve<IGeneratorRegistry>().Get(Generator), Options);
             if (World is { } world && Harness.Backend!.WorldExists(world)) Saves.OpenInNextSession(world);
             else if (World is not null) Saves.CreateInNextSession(World);
             Sessions.Start();
         };
         configure?.Invoke(this);
-        Engine = Harness.With([Worlds(Band, TypeName), .. Mods]).Start();
+        Engine = Harness.With([Content ?? Worlds(Band, TypeName), .. Mods]).Start();
         Harness.RunUntil(Engine, () => Sessions.State == SessionState.Active);
     }
 
@@ -58,6 +58,12 @@ internal sealed class GeneratedWorld : IDisposable
 
     /// <summary>Gets or sets the type of the generator.</summary>
     public string TypeName { get; set; } = WorldHarness.HillsType;
+
+    /// <summary>Gets or sets the module <c>example.worlds</c>, instead of the one that <see cref="Worlds"/> compiles.</summary>
+    public CompiledModule? Content { get; set; }
+
+    /// <summary>Gets or sets the identifier of the generator of the dimension.</summary>
+    public string Generator { get; set; } = GeneratorId;
 
     /// <summary>Gets or sets whether the game gives the dimension its generator.</summary>
     public bool HasGenerator { get; set; } = true;

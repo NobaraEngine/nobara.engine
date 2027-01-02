@@ -224,7 +224,8 @@ internal static class StructureWorlds
         return block.Y > ground ? 0 : world.Block(block.Y == ground ? "grass" : "stone");
     }
 
-    private static void DeclareNotes(GeneratedWorld world)
+    /// <summary>Declares the notes, which the house has.</summary>
+    public static void DeclareNotes(GeneratedWorld world)
     {
         Action<ModuleContext>? also = world.Harness.OnPlayInitialize;
         world.Harness.OnPlayInitialize = context =>
