@@ -48,7 +48,7 @@ them allows it. The biome that counts is the one at its origin: the block over t
 ground for a feature on the surface.
 
 The generator must have a stage for features. Those of the type
-[`nobara.heightmap.terrain`](../../../src/Heightmap/README.md) have one.
+[`nobara.heightmap.terrain`](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md) have one.
 
 ## Shapes
 

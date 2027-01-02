@@ -41,6 +41,11 @@
     <Compile Include="..\..\nVoxel\Nobara.Voxel.Renderer.Tests\Support\FakeWindow.cs" Link="Support\FakeWindow.cs" />
   </ItemGroup>
 
+  <!-- The resources of the world of reference, and its fingerprints. -->
+  <ItemGroup>
+    <None Include="Samples/*.nof;fingerprints.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- The resource types of a generator module, which import the schemas of nWorld. -->
   <ItemGroup>
     <Protobuf Include="Schemas/*.proto" ProtoRoot="Schemas" GrpcServices="None" AdditionalImportDirs="../../../tools/Nobara.ResourceCompiler/Protos;../Nobara.World/Schemas" />

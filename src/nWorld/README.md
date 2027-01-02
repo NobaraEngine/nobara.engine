@@ -606,8 +606,10 @@ The schemas of other modules may import
   and derive seeds from the identifier instead.
 - **The bits are a contract.** A change to a function, to the derivation of the
   seeds, to a draw, or to a noise changes every world generated afterward, and
-  leaves seams in those that exist. The tests freeze reference values: a
-  test that fails is a break of compatibility, not a value to update.
+  leaves seams in those that exist. The tests freeze reference values, and the blocks
+  of a small world with biomes, noises, a stage that reads its neighbors, structures, and
+  features (`Nobara.World.Tests/fingerprints.txt`): a test that fails is a break of
+  compatibility, not a value to update.
 - Every function may be called from any thread. A `Noise` is immutable and
   shared; a `DerivedRandom` is a mutable `struct`, local to one calculation.
 - A stage runs on several threads at once: it changes no field. What it needs is
@@ -643,7 +645,7 @@ The schemas of other modules may import
 ## Known limitations
 
 - nWorld provides no generator, only what one is written with.
-  [Heightmap](../Heightmap/README.md) is one.
+  [Heightmap](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md) is one.
 - Without nSave, the seed and the settings are lost with the session: the game
   gives the same ones each time.
 - Features are blocks: none places an entity, or data in a block.

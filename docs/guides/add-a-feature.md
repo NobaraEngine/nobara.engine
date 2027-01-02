@@ -2,7 +2,7 @@
 
 This guide adds trees and ores to the world of another module, without a line of code,
 then a crystal whose shape is written in code. The resources come from
-`src/Heightmap/Nobara.Heightmap.Tests/Samples/features.nof`, and the code from
+`src/nWorld/Nobara.World.Tests/Samples/features.nof`, and the code from
 `src/nWorld/Nobara.World.Tests/Samples/Crystals.cs`: the tests compile and run both.
 
 Prerequisites:

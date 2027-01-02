@@ -296,7 +296,7 @@ reservoir when it is asked:
 
 [Add a lake to a generator](../../docs/guides/add-a-lake-to-a-generator.md) uses them, and
 [fluids](../../docs/explanation/fluids.md#fluids-made-by-generation) explains why what
-they place is at rest. The generator [Heightmap](../Heightmap/README.md#sea-lakes-and-pockets)
+they place is at rest. The generator [Heightmap](https://github.com/NobaraEngine/nobara.heightmap/blob/main/src/Heightmap/README.md#sea-lakes-and-pockets)
 has a sea, lakes, and pockets as resources.
 
 - A tool is immutable: any thread uses it. Create it with the stage.

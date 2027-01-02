@@ -1,0 +1,85 @@
+<!--
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at https://mozilla.org/MPL/2.0/.
+-->
+<Nobara version="1.0.0" namespace="Example/Worlds">
+  <Block><Name>Bedrock</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Stone</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Dirt</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Grass</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Sand</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Snow</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Log</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Ore</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+  <Block><Name>Boulder</Name><Content><Shape>shape:nobara.cube</Shape></Content></Block>
+
+  <Biome><Name>Plains</Name><Content/></Biome>
+  <Biome><Name>Desert</Name><Content/></Biome>
+  <Biome><Name>Mountains</Name><Content/></Biome>
+
+  <Generator>
+    <Name>Overworld</Name>
+    <Content>
+      <Type>example.terrain.hills</Type>
+      <Band min="-64" max="95"/>
+      <Fill>block:example.worlds.bedrock</Fill>
+      <Selector>
+        <Axis name="temperature"><Noise><Frequency>0.01</Frequency><Octaves>2</Octaves></Noise></Axis>
+        <Axis name="humidity"><Noise type="Simplex"><Frequency>0.01</Frequency><Octaves>2</Octaves></Noise></Axis>
+      </Selector>
+    </Content>
+  </Generator>
+
+  <!-- One algorithm of noise for each biome. -->
+  <HillsBiome>
+    <Name>Plains</Name>
+    <Content>
+      <Biome>biome:example.worlds.plains</Biome>
+      <Generator>generator:example.worlds.overworld</Generator>
+      <Target><Axis name="temperature" value="0"/><Axis name="humidity" value="0.3"/></Target>
+      <Height>20</Height>
+      <Relief><Noise type="Perlin"><Frequency>0.02</Frequency><Octaves>4</Octaves><Amplitude>10</Amplitude></Noise></Relief>
+    </Content>
+  </HillsBiome>
+
+  <HillsBiome>
+    <Name>Desert</Name>
+    <Content>
+      <Biome>biome:example.worlds.desert</Biome>
+      <Generator>generator:example.worlds.overworld</Generator>
+      <Target><Axis name="temperature" value="0.3"/><Axis name="humidity" value="-0.2"/></Target>
+      <Height>14</Height>
+      <Relief><Noise type="Value"><Frequency>0.03</Frequency><Octaves>3</Octaves><Amplitude>6</Amplitude></Noise></Relief>
+    </Content>
+  </HillsBiome>
+
+  <HillsBiome>
+    <Name>Mountains</Name>
+    <Content>
+      <Biome>biome:example.worlds.mountains</Biome>
+      <Generator>generator:example.worlds.overworld</Generator>
+      <Target><Axis name="temperature" value="-0.3"/><Axis name="humidity" value="-0.1"/></Target>
+      <Height>50</Height>
+      <Relief><Noise type="Simplex"><Frequency>0.02</Frequency><Octaves>4</Octaves><Amplitude>25</Amplitude></Noise></Relief>
+      <Relief><Noise type="Perlin"><Frequency>0.1</Frequency><Amplitude>4</Amplitude></Noise></Relief>
+    </Content>
+  </HillsBiome>
+
+  <!-- A block of its own: those of features.nof are of stone, like the ground. -->
+  <Feature>
+    <Name>Boulder</Name>
+    <Content>
+      <Boulder block="block:example.worlds.boulder" minRadius="1.5" maxRadius="3"/>
+      <Placement count="1">
+        <Replace block="block:nobara.air"/>
+        <Replace block="block:example.worlds.grass"/>
+        <Replace block="block:example.worlds.sand"/>
+        <Replace block="block:example.worlds.snow"/>
+        <Replace block="block:example.worlds.dirt"/>
+        <Replace block="block:example.worlds.stone"/>
+      </Placement>
+      <Generator>generator:example.worlds.overworld</Generator>
+    </Content>
+  </Feature>
+</Nobara>
